@@ -13,11 +13,15 @@ No app store, no paid server — a single self-hosted HTML page + an optional An
 
 ## 🌐 Live web page (free & permanent hosting)
 
-**Primary link (immutable, served from this repo via jsDelivr CDN):**
+**Primary link (renders as a real webpage — tested):**
 
 ```
-https://cdn.jsdelivr.net/gh/jacdany/1@13839ac1f22398946f1e93fa4975b11024ad3964/web/index.html
+https://htmlpreview.github.io/?https://raw.githubusercontent.com/jacdany/1/bb925722ab07ac719e65341ee4d50f62d25b73c9/web/index.html
 ```
+
+> Why not jsDelivr? jsDelivr deliberately serves `.html` files as `text/plain`
+> (their security policy), so browsers show source code instead of the page.
+> `htmlpreview.github.io` renders the same file as a normal page.
 
 **Direct APK download (no login needed):**
 

@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">CamCast</string>
     <!-- Permanent public web page (jsDelivr CDN pinned to the commit that hosts web/index.html) -->
-    <string name="web_url">https://cdn.jsdelivr.net/gh/jacdany/1@13839ac1f22398946f1e93fa4975b11024ad3964/web/index.html</string>
+    <string name="web_url">https://htmlpreview.github.io/?https://raw.githubusercontent.com/jacdany/1/bb925722ab07ac719e65341ee4d50f62d25b73c9/web/index.html</string>
 </resources>
