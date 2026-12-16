@@ -25,8 +25,19 @@ jobs:
         run: |
           set +e
           LOG="$RUNNER_TEMP/gradle.log"
-          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee "$LOG"
-          code=${PIPESTATUS[0]}
+          code=1
+          for attempt in 1 2 3; do
+            echo "--- gradle attempt $attempt ---"
+            ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee "$LOG"
+            code=${PIPESTATUS[0]}
+            [ "$code" -eq 0 ] && break
+            if grep -qE '429|Too Many Requests|Could not GET|Connection reset|timed out' "$LOG"; then
+              echo "network/rate-limit error, retrying in 30s..."
+              sleep 30
+              continue
+            fi
+            break
+          done
           if [ "$code" -ne 0 ]; then
             kerr=$(grep -E '^e: ' "$LOG" | head -n 60 | tr '\n' '|' | sed 's/%/%25/g' | cut -c1-7000)
             if [ -z "$kerr" ]; then
