@@ -28,7 +28,10 @@ jobs:
           ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee "$LOG"
           code=${PIPESTATUS[0]}
           if [ "$code" -ne 0 ]; then
-            kerr=$(grep -E '^e: |error:|^FAILURE:|What went wrong|Could not find|Unresolved reference' "$LOG" | head -n 60 | tr '\n' '|' | sed 's/%/%25/g' | cut -c1-7000)
+            kerr=$(grep -E '^e: ' "$LOG" | head -n 60 | tr '\n' '|' | sed 's/%/%25/g' | cut -c1-7000)
+            if [ -z "$kerr" ]; then
+              kerr=$(grep -A 30 '^FAILURE:' "$LOG" | head -n 45 | tr '\n' '|' | sed 's/%/%25/g' | cut -c1-7000)
+            fi
             if [ -z "$kerr" ]; then
               kerr=$(tail -n 60 "$LOG" | tr '\n' '|' | sed 's/%/%25/g' | cut -c1-7000)
             fi

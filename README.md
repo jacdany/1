@@ -1,0 +1,132 @@
+# 🎥 CamCast — Phone → Phone Live
+
+Stream one phone's **front/back camera + microphone + screen** live to another phone.
+No app store, no paid server — a single self-hosted HTML page + an optional Android APK.
+
+> ⚠️ **Use only on phones you own, with everyone's knowledge.**
+> Covertly watching someone else's camera/mic/screen is a crime in most countries.
+> This project deliberately has **no stealth features**: Android/iOS always show
+> camera & mic indicators, the APK shows a persistent notification during screen
+> sharing, and the web page shows an "ON AIR" badge.
+
+---
+
+## 🌐 Live web page (free & permanent hosting)
+
+**Primary link (immutable, served from this repo via jsDelivr CDN):**
+
+```
+https://cdn.jsdelivr.net/gh/jacdany/1@fa6483fe696aa489ac54af767177c7e86518dc19/web/index.html
+```
+
+- Single file: [`web/index.html`](web/index.html) — everything (UI, WebRTC, MQTT
+  client) is inlined; no build step needed to host it.
+- **Vercel** also auto-deploys this repo (project `camcast-web`, root `web/`),
+  but the team currently has *Deployment Protection (SSO)* turned on, so those
+  URLs show a login wall until protection is disabled in the Vercel dashboard.
+
+### Hosting it yourself (any of these, all free)
+
+| Service | How |
+|---|---|
+| **GitHub Pages** | Settings → Pages → deploy from branch, folder `/web` |
+| **Vercel / Netlify / Cloudflare Pages** | Drag & drop the `web/` folder |
+| **Any web server** | Copy `index.html` into any web root (needs HTTPS for camera access) |
+
+### How to use the web page
+
+1. **Phone A (sharing):** open the link → **SHARE this phone** → **START** →
+   allow camera + mic. You get a **6-letter room code** and a *Share* button.
+2. **Phone B (watching):** open the link (or the shared `?mode=view&room=XXXXXX`
+   link) → **WATCH** → enter the code → **CONNECT**.
+3. Controls on Phone A: 🔄 flip camera · 🎤 mute mic · 🖥 share screen · ⏹ stop.
+
+Works in Chrome/Edge on Android, Windows, macOS, Linux. (iPhone browsers cannot
+capture the screen; camera + mic work.)
+
+---
+
+## 📱 Android APK
+
+Native Kotlin app in [`android/`](android/) — same protocol as the web page, so
+**any mix works** (APK ↔ web, APK ↔ APK, web ↔ web).
+
+Features: front/back camera flip, microphone mute, screen capture
+(MediaProjection + foreground-service notification), room codes, wake-lock while
+broadcasting, interop with the web viewer.
+
+### Install
+
+The APK is built automatically by GitHub Actions on every push:
+
+1. Open **Actions → Build APK** on this repo:
+   `https://github.com/jacdany/1/actions/workflows/build-apk.yml`
+2. Download the **CamCast-debug-apk** artifact from the latest green run.
+3. Copy the `.apk` to your phone → open → allow *"Install unknown apps"*.
+
+### Permissions used (all user-confirmed at runtime)
+
+- `CAMERA`, `RECORD_AUDIO` — asked when you tap START
+- Screen capture — Android's own consent dialog, plus a persistent
+  foreground-service notification while sharing (required by Android 14+)
+- Nothing runs in the background and there is no auto-start
+
+---
+
+## ⚙️ How it works
+
+```
+Phone A (caster)  ──┐
+                    │  WebRTC (P2P, DTLS-SRTP encrypted media)
+Phone B (viewer)  ──┘
+        ▲
+        │  signaling only: room code + SDP offers/answers
+   MQTT over WSS (public brokers: EMQX / Mosquitto / HiveMQ,
+   tried in order; only tiny JSON messages travel through them)
+```
+
+- Media is **peer-to-peer** — video never touches a server.
+- Room codes are 6 characters (≈2 billion combinations).
+- Non-trickle ICE: the full SDP (with all candidates) travels in one message.
+
+### Self-host the signaling (more private / more reliable)
+
+Run your own broker in 10 seconds:
+
+```bash
+docker run -d --name mosquitto -p 8084:8084 \
+  -v $PWD/mosquitto.conf:/mosquitto/config/mosquitto.conf eclipse-mosquitto
+# mosquitto.conf needs: listener 8084 / protocol websockets / allow_anonymous true
+```
+
+Then add your broker to the top of the `BROKERS` list in
+[`web/src/app.js`](web/src/app.js) (rebuild: `node tools/build-web.mjs`) and to
+`brokers` in
+[`android/.../MqttSignal.kt`](android/app/src/main/java/com/camcast/app/MqttSignal.kt).
+
+---
+
+## 🗂 Repo layout
+
+```
+web/index.html              ← the whole web app (single file, self-contained)
+web/src/                    ← sources used by tools/build-web.mjs
+tools/build-web.mjs         ← rebuilds web/index.html (mqtt.js + app inlined)
+android/                    ← Android Studio project (Kotlin, minSdk 24)
+.github/workflows/build-apk.yml  ← CI: builds the debug APK on every push
+```
+
+### Rebuild the web file
+
+```bash
+npm install
+node tools/build-web.mjs    # writes web/index.html
+```
+
+---
+
+## 📜 Legal
+
+For personal use on your own devices only. The authors assume no liability for
+misuse. Check your local laws before deploying — many jurisdictions require
+explicit consent from everyone being recorded.
