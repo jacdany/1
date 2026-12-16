@@ -47,7 +47,20 @@
     return s;
   }
   function viewerUrl(code) {
-    return location.origin + location.pathname + '?mode=view&room=' + code;
+    var s = location.search.length > 1 ? location.search.substring(1) : '';
+    var base;
+    if (/^https?:\/\//.test(s)) {
+      // Proxied hosting (e.g. htmlpreview.github.io): the query string IS the target URL.
+      // Strip any previous mode/room params, then re-append them to the target.
+      var target = s
+        .replace(/[?&]mode=[^&]*/g, '')
+        .replace(/[?&]room=[^&]*/g, '')
+        .replace(/\?$/,'');
+      base = location.origin + location.pathname + '?' + target;
+    } else {
+      base = location.origin + location.pathname;
+    }
+    return base + '?mode=view&room=' + code;
   }
 
   // ---------------------------------------------------------- signaling (MQTT)
@@ -466,7 +479,9 @@
   (function initFromUrl() {
     var q = new URLSearchParams(location.search);
     var mode = q.get('mode'), code = (q.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (mode === 'view' && code.length === 6) {
+    // A room code alone is enough to open the viewer (works even when hosted
+    // behind a proxy that glues its own params in front of ours).
+    if (code.length === 6) {
       role = 'view';
       $('roomIn').value = code;
       show('scrView');
