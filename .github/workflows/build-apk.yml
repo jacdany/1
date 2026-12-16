@@ -22,7 +22,19 @@ jobs:
 
       - name: Build debug APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: |
+          set +e
+          LOG="$RUNNER_TEMP/gradle.log"
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee "$LOG"
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            kerr=$(grep -E '^e: |error:|^FAILURE:|What went wrong|Could not find|Unresolved reference' "$LOG" | head -n 60 | tr '\n' '|' | sed 's/%/%25/g' | cut -c1-7000)
+            if [ -z "$kerr" ]; then
+              kerr=$(tail -n 60 "$LOG" | tr '\n' '|' | sed 's/%/%25/g' | cut -c1-7000)
+            fi
+            echo "::error title=Gradle build failed (exit $code)::$kerr"
+          fi
+          exit "$code"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
