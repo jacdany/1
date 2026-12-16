@@ -836,7 +836,7 @@ class MainActivity : Activity() {
             // pause the camera so only screen frames feed the video track
             try { videoCapturer?.stopCapture() } catch (_: Exception) {}
 
-            val cap = ScreenCapturerAndroid(data, object : MediaProjection.Callback {
+            val cap = ScreenCapturerAndroid(data, object : MediaProjection.Callback() {
                 override fun onStop() {
                     runOnUiThread { stopScreenShare() }
                 }

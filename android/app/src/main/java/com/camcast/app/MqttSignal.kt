@@ -1,8 +1,8 @@
 package com.camcast.app
 
 import org.eclipse.paho.client.mqttv3.IMqttActionListener
-import org.eclipse.paho.client.mqttv3.IMqttActionToken
 import org.eclipse.paho.client.mqttv3.IMqttDeliveryToken
+import org.eclipse.paho.client.mqttv3.IMqttToken
 import org.eclipse.paho.client.mqttv3.IMqttToken
 import org.eclipse.paho.client.mqttv3.MqttAsyncClient
 import org.eclipse.paho.client.mqttv3.MqttCallbackExtended
@@ -82,9 +82,9 @@ class MqttSignal(
                 connectionTimeout = 8
             }
             c.connect(opts, null, object : IMqttActionListener {
-                override fun onSuccess(asyncActionToken: IMqttActionToken?) {}
+                override fun onSuccess(asyncActionToken: IMqttToken?) {}
 
-                override fun onFailure(asyncActionToken: IMqttActionToken?, exception: Throwable?) {
+                override fun onFailure(asyncActionToken: IMqttToken?, exception: Throwable?) {
                     try {
                         c.close(true)
                     } catch (_: Exception) {
