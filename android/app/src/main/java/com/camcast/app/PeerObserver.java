@@ -76,9 +76,6 @@ public class PeerObserver implements PeerConnection.Observer {
         }
     }
 
-    public void onSelectedCandidatePairChanged(PeerConnection.CandidatePair pair) {
-    }
-
     public void onTrack(RtpTransceiver transceiver) {
     }
 }

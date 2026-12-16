@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
@@ -27,6 +28,7 @@ import org.webrtc.DefaultVideoDecoderFactory
 import org.webrtc.DefaultVideoEncoderFactory
 import org.webrtc.EglBase
 import org.webrtc.MediaConstraints
+import org.webrtc.MediaStream
 import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
 import org.webrtc.RtpReceiver
@@ -197,21 +199,21 @@ class MainActivity : Activity() {
                 .setEnableInternalTracer(false)
                 .createInitializationOptions()
         )
-        val encoder = DefaultVideoEncoderFactory(egl.eglContext, true, true)
-        val decoder = DefaultVideoDecoderFactory(egl.eglContext)
+        val encoder = DefaultVideoEncoderFactory(egl.eglBaseContext, true, true)
+        val decoder = DefaultVideoDecoderFactory(egl.eglBaseContext)
         factory = PeerConnectionFactory.builder()
             .setVideoEncoderFactory(encoder)
             .setVideoDecoderFactory(decoder)
             .createPeerConnectionFactory()
-        surfaceHelper = SurfaceTextureHelper.create("CaptureThread", egl.eglContext)
+        surfaceHelper = SurfaceTextureHelper.create("CaptureThread", egl.eglBaseContext)
 
-        localRender.init(egl.eglContext, null)
+        localRender.init(egl.eglBaseContext, null)
         localRender.setMirror(true)
-        localRender.setScalingType(RendererCommon.ScalingType.SCALING_ASPECT_FIT)
+        localRender.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT)
         localRender.setEnableHardwareScaler(true)
-        remoteRender.init(egl.eglContext, null)
+        remoteRender.init(egl.eglBaseContext, null)
         remoteRender.setMirror(false)
-        remoteRender.setScalingType(RendererCommon.ScalingType.SCALING_ASPECT_FIT)
+        remoteRender.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT)
         remoteRender.setEnableHardwareScaler(true)
     }
 
@@ -436,7 +438,7 @@ class MainActivity : Activity() {
         currentCamName = target
         attachCamera(target)
         if (!sharingScreen) {
-            videoTrack?.let { videoSender?.replaceTrack(it) }
+            videoTrack?.let { videoSender?.setTrack(it, false) }
         }
         toast(if (isFront) "Front camera" else "Back camera")
     }
@@ -682,7 +684,7 @@ class MainActivity : Activity() {
                 else setCastStatus("Waiting for viewer … share the code", C_WARN)
             }
         }
-        if (p.iceGatheringState == PeerConnection.IceGatheringState.COMPLETE) {
+        if (p.iceGatheringState() == PeerConnection.IceGatheringState.COMPLETE) {
             handler.post(publish)
         } else {
             pendingPublish = publish
@@ -834,22 +836,9 @@ class MainActivity : Activity() {
             // pause the camera so only screen frames feed the video track
             try { videoCapturer?.stopCapture() } catch (_: Exception) {}
 
-            val cap = ScreenCapturerAndroid(data, object : VideoCapturer.CapturerObserver {
-                override fun onCapturerStarted(success: Boolean) {
-                    runOnUiThread {
-                        if (!success) {
-                            toast("Screen capture failed to start")
-                            stopScreenShare()
-                        }
-                    }
-                }
-
-                override fun onCapturerStopped() {
+            val cap = ScreenCapturerAndroid(data, object : MediaProjection.Callback {
+                override fun onStop() {
                     runOnUiThread { stopScreenShare() }
-                }
-
-                override fun onFrameCaptured(frame: VideoFrame) {
-                    src.capturerObserver.onFrameCaptured(frame)
                 }
             })
             cap.initialize(surfaceHelper, applicationContext, src.capturerObserver)
