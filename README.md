@@ -16,8 +16,18 @@ No app store, no paid server — a single self-hosted HTML page + an optional An
 **Primary link (immutable, served from this repo via jsDelivr CDN):**
 
 ```
-https://cdn.jsdelivr.net/gh/jacdany/1@fa6483fe696aa489ac54af767177c7e86518dc19/web/index.html
+https://cdn.jsdelivr.net/gh/jacdany/1@13839ac1f22398946f1e93fa4975b11024ad3964/web/index.html
 ```
+
+**Direct APK download (no login needed):**
+
+```
+https://github.com/jacdany/1/releases/download/v1.0/CamCast-v1.0.apk
+```
+
+The page itself has a **📱 Download the Android APK** button that opens this link.
+Every CI build re-updates the `v1.0` release asset, so the link always serves the
+latest APK.
 
 - Single file: [`web/index.html`](web/index.html) — everything (UI, WebRTC, MQTT
   client) is inlined; no build step needed to host it.
@@ -57,12 +67,14 @@ broadcasting, interop with the web viewer.
 
 ### Install
 
-The APK is built automatically by GitHub Actions on every push:
+**Fastest:** open the direct link above (or the button on the web page) on your
+phone → download `CamCast-v1.0.apk` → open it → allow *"Install unknown apps"*.
+
+The APK is also built automatically by GitHub Actions on every push:
 
 1. Open **Actions → Build APK** on this repo:
    `https://github.com/jacdany/1/actions/workflows/build-apk.yml`
 2. Download the **CamCast-debug-apk** artifact from the latest green run.
-3. Copy the `.apk` to your phone → open → allow *"Install unknown apps"*.
 
 ### Permissions used (all user-confirmed at runtime)
 
