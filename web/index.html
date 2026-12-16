@@ -24,7 +24,8 @@
   .card{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:14px}
   .bigbtn{display:flex; align-items:center; gap:14px; width:100%; text-align:left;
     background:var(--card); border:1px solid var(--line); border-radius:16px;
-    color:var(--txt); padding:18px 16px; margin-bottom:12px; font-size:16px; cursor:pointer}
+    color:var(--txt); padding:18px 16px; margin-bottom:12px; font-size:16px; cursor:pointer;
+    text-decoration:none; box-sizing:border-box}
   .bigbtn:active{transform:scale(.985); border-color:var(--acc)}
   .bigbtn .ico{font-size:26px; width:46px; height:46px; border-radius:12px; display:flex;
     align-items:center; justify-content:center; background:#0e141c; flex:0 0 auto}
@@ -115,6 +116,11 @@
     <span><b>WATCH on this phone</b>
       <small>Enter the room code and see the live stream</small></span>
   </button>
+  <a class="bigbtn" id="btnDlApk" href="https://github.com/jacdany/1/releases/download/v1.0/CamCast-v1.0.apk">
+    <span class="ico">📱</span>
+    <span><b>Download the Android APK</b>
+      <small>Direct install file · camera, mic &amp; screen sharing as an app</small></span>
+  </a>
 
   <div class="card">
     <div class="h">How it works</div>

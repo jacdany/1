@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -56,3 +59,18 @@ jobs:
           name: CamCast-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: Publish APK as direct-download release
+        if: success()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK=$(ls android/app/build/outputs/apk/debug/*.apk | head -n1)
+          cp "$APK" CamCast-v1.0.apk
+          gh release create v1.0 CamCast-v1.0.apk \
+            --target "$GITHUB_SHA" \
+            --title "CamCast v1.0" \
+            --notes "Direct APK download for CamCast — phone-to-phone live camera, microphone and screen streaming. Use only on phones you own, with everyone's knowledge." \
+            --latest \
+          || gh release upload v1.0 CamCast-v1.0.apk --clobber \
+          || echo "::warning::release publish failed (artifact still available)"
