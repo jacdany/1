@@ -1,0 +1,24 @@
+{
+  "name": "1",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jacdany/1.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/jacdany/1/issues"
+  },
+  "homepage": "https://github.com/jacdany/1#readme",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "mqtt": "^5.18.0"
+  }
+}

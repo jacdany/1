@@ -1,0 +1,425 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0B0F14"
+    android:orientation="vertical"
+    android:padding="14dp">
+
+    <!-- header -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:layout_marginBottom="12dp">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="🎥"
+            android:textSize="22sp" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="10dp"
+            android:orientation="vertical">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/app_name"
+                android:textColor="#E8EEF6"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Phone → phone live video"
+                android:textColor="#8FA3BA"
+                android:textSize="12sp" />
+        </LinearLayout>
+        <TextView
+            android:id="@+id/statusPill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/pill_bg"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:text="idle"
+            android:textColor="#8FA3BA"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- ============ HOME ============ -->
+    <LinearLayout
+        android:id="@+id/screenHome"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <Button
+            android:id="@+id/btnGoCast"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/card_bg"
+            android:gravity="start|center_vertical"
+            android:padding="18dp"
+            android:text="📡  SHARE this phone\n     stream camera, mic &amp; screen"
+            android:textColor="#E8EEF6"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/btnGoView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            android:background="@drawable/card_bg"
+            android:gravity="start|center_vertical"
+            android:padding="18dp"
+            android:text="👁  WATCH on this phone\n     enter the room code"
+            android:textColor="#E8EEF6"
+            android:textSize="16sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:lineSpacingMultiplier="1.35"
+            android:text="How it works:\n1. On the sharing phone tap SHARE → START and allow camera + mic.\n2. Note the 6-letter room code (or tap Share to send the link).\n3. On your other phone open the web page (or this app) → WATCH → enter the code → Connect.\n4. Live video &amp; audio appear in seconds. Media is peer-to-peer and encrypted.\n\nUse only on phones you own, with everyone's knowledge — covert surveillance of someone else's device is a crime in most countries. Android always shows a camera/mic indicator while in use."
+            android:textColor="#6D7F93"
+            android:textSize="12.5sp" />
+    </LinearLayout>
+
+    <!-- ============ CAST ============ -->
+    <LinearLayout
+        android:id="@+id/screenCast"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/backCast"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:padding="4dp"
+            android:layout_marginBottom="6dp"
+            android:text="← Back"
+            android:textColor="#8FA3BA"
+            android:textSize="13.5sp" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="#000000">
+
+            <org.webrtc.SurfaceViewRenderer
+                android:id="@+id/localRender"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <TextView
+                android:id="@+id/castPh"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:padding="24dp"
+                android:text="Tap START to begin sharing\n(camera + microphone)"
+                android:textAlignment="center"
+                android:textColor="#54677D"
+                android:textSize="14sp" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/onAirTxt"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="#FF4D5E"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="5dp"
+            android:paddingBottom="5dp"
+            android:text="● ON AIR"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/castIdle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginTop="8dp">
+            <Button
+                android:id="@+id/btnStart"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="#19B2C9"
+                android:padding="16dp"
+                android:text="START BROADCASTING"
+                android:textColor="#04222B"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="You will be asked for camera &amp; microphone permission. Keep the app open while sharing."
+                android:textColor="#8FA3BA"
+                android:textSize="12.5sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/castLive"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginTop="8dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:letterSpacing="1.5"
+                android:text="ROOM CODE"
+                android:textColor="#8FA3BA"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/roomCodeTxt"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:gravity="center"
+                android:letterSpacing="6"
+                android:padding="8dp"
+                android:text="······"
+                android:textColor="#2DD4A7"
+                android:textSize="32sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/shareInfo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text=""
+                android:textColor="#6D7F93"
+                android:textSize="11.5sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnFlip"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="4dp"
+                    android:background="@drawable/ctl_bg"
+                    android:padding="12dp"
+                    android:text="🔄 Flip"
+                    android:textColor="#E8EEF6"
+                    android:textSize="13.5sp" />
+
+                <Button
+                    android:id="@+id/btnMic"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
+                    android:background="@drawable/ctl_bg"
+                    android:padding="12dp"
+                    android:text="🎤 Mic on"
+                    android:textColor="#2DD4A7"
+                    android:textSize="13.5sp" />
+
+                <Button
+                    android:id="@+id/btnScreen"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="4dp"
+                    android:background="@drawable/ctl_bg"
+                    android:padding="12dp"
+                    android:text="🖥 Screen"
+                    android:textColor="#E8EEF6"
+                    android:textSize="13.5sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnShare"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="4dp"
+                    android:background="@drawable/ctl_bg"
+                    android:padding="12dp"
+                    android:text="📤 Share"
+                    android:textColor="#E8EEF6"
+                    android:textSize="13.5sp" />
+
+                <Button
+                    android:id="@+id/btnStop"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="4dp"
+                    android:background="@drawable/stop_bg"
+                    android:padding="12dp"
+                    android:text="⏹ STOP"
+                    android:textColor="#FF4D5E"
+                    android:textSize="13.5sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/castStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:layout_marginTop="8dp"
+            android:text=""
+            android:textColor="#8FA3BA"
+            android:textSize="12.5sp" />
+    </LinearLayout>
+
+    <!-- ============ VIEW ============ -->
+    <LinearLayout
+        android:id="@+id/screenView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/backView"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:padding="4dp"
+            android:layout_marginBottom="6dp"
+            android:text="← Back"
+            android:textColor="#8FA3BA"
+            android:textSize="13.5sp" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="#000000">
+
+            <org.webrtc.SurfaceViewRenderer
+                android:id="@+id/remoteRender"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <TextView
+                android:id="@+id/viewPh"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:padding="24dp"
+                android:text="Enter the room code\nfrom the sharing phone"
+                android:textAlignment="center"
+                android:textColor="#54677D"
+                android:textSize="14sp" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:id="@+id/viewForm"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginTop="10dp">
+
+            <EditText
+                android:id="@+id/roomInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/ctl_bg"
+                android:fontFamily="monospace"
+                android:gravity="center"
+                android:inputType="textCapCharacters|textNoSuggestions"
+                android:letterSpacing="8"
+                android:maxLength="6"
+                android:padding="14dp"
+                android:textColor="#2DD4A7"
+                android:textColorHint="#3A4A5E"
+                android:textSize="26sp"
+                android:textStyle="bold"
+                android:hint="ABC123" />
+
+            <Button
+                android:id="@+id/btnConnect"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="#19B2C9"
+                android:padding="15dp"
+                android:text="CONNECT"
+                android:textColor="#04222B"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/viewLive"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="8dp"
+            android:visibility="gone">
+
+            <Button
+                android:id="@+id/btnSound"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/ctl_bg"
+                android:padding="12dp"
+                android:text="🔊 Sound on"
+                android:textColor="#2DD4A7"
+                android:textSize="13.5sp" />
+
+            <Button
+                android:id="@+id/btnLeave"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/stop_bg"
+                android:padding="12dp"
+                android:text="⏻ Leave"
+                android:textColor="#FF4D5E"
+                android:textSize="13.5sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/viewStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:layout_marginTop="8dp"
+            android:text=""
+            android:textColor="#8FA3BA"
+            android:textSize="12.5sp" />
+    </LinearLayout>
+</LinearLayout>

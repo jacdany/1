@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CamCast</string>
+    <!-- Filled in with the deployed web address after hosting setup -->
+    <string name="web_url">https://camcast.vercel.app</string>
+</resources>

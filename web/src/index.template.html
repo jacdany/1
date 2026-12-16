@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<meta name="description" content="CamCast - stream one phone's camera, mic and screen live to another phone. Free, self-hosted, no app store.">
+<title>CamCast · Phone → Phone Live</title>
+<style>
+  :root{
+    --bg:#0b0f14; --card:#141b24; --line:#243040; --txt:#e8eef6; --dim:#8fa3ba;
+    --acc:#2dd4a7; --acc2:#38bdf8; --danger:#ff4d5e; --warn:#ffb020;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; padding:0; background:var(--bg); color:var(--txt);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+    min-height:100%}
+  body{padding:14px; padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+  header{display:flex; align-items:center; gap:10px; margin:4px 2px 16px}
+  .logo{font-size:22px}
+  h1{font-size:20px; margin:0; letter-spacing:.3px}
+  .sub{color:var(--dim); font-size:12px; margin-top:2px}
+  .screen[hidden]{display:none}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:14px}
+  .bigbtn{display:flex; align-items:center; gap:14px; width:100%; text-align:left;
+    background:var(--card); border:1px solid var(--line); border-radius:16px;
+    color:var(--txt); padding:18px 16px; margin-bottom:12px; font-size:16px; cursor:pointer}
+  .bigbtn:active{transform:scale(.985); border-color:var(--acc)}
+  .bigbtn .ico{font-size:26px; width:46px; height:46px; border-radius:12px; display:flex;
+    align-items:center; justify-content:center; background:#0e141c; flex:0 0 auto}
+  .bigbtn small{display:block; color:var(--dim); font-size:12.5px; margin-top:3px; font-weight:400}
+  .bigbtn b{font-weight:650}
+  .steps{color:var(--dim); font-size:13px; line-height:1.55; margin:0; padding-left:18px}
+  .steps b{color:var(--txt)}
+  .legal{font-size:11.5px; color:#6d7f93; line-height:1.5; margin-top:10px}
+  .stage{position:relative; background:#000; border-radius:16px; overflow:hidden;
+    border:1px solid var(--line); aspect-ratio:9/16; max-height:64vh; margin:0 auto; width:100%}
+  .stage video{width:100%; height:100%; object-fit:contain; background:#000; display:block}
+  .stage .placeholder{position:absolute; inset:0; display:flex; flex-direction:column; gap:8px;
+    align-items:center; justify-content:center; color:#54677d; font-size:14px; text-align:center; padding:20px}
+  .onair{position:absolute; top:10px; left:10px; background:rgba(255,77,94,.92); color:#fff;
+    font-size:12px; font-weight:700; letter-spacing:.6px; padding:5px 10px; border-radius:999px;
+    display:none; align-items:center; gap:7px}
+  .onair.show{display:flex}
+  .onair .dot{width:8px; height:8px; border-radius:50%; background:#fff; animation:blink 1s infinite}
+  @keyframes blink{50%{opacity:.25}}
+  .center{position:absolute; inset:auto 0 0 0; padding:14px; text-align:center}
+  .tapplay{position:absolute; inset:0; display:none; align-items:center; justify-content:center;
+    background:rgba(0,0,0,.45); color:#fff; font-size:15px; font-weight:600; cursor:pointer; z-index:3}
+  .tapplay.show{display:flex}
+  .room{display:flex; align-items:center; justify-content:center; gap:12px; margin:14px 0 4px}
+  .room .code{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:34px; font-weight:800;
+    letter-spacing:8px; color:var(--acc); background:#0e141c; border:1px dashed #2c3c50;
+    padding:10px 16px; border-radius:12px; user-select:all}
+  .room .lbl{font-size:11px; color:var(--dim); text-transform:uppercase; letter-spacing:1.5px; text-align:center; margin-bottom:6px}
+  .row{display:flex; gap:9px; flex-wrap:wrap; justify-content:center; margin-top:12px}
+  button.ctl{flex:1 1 30%; min-width:96px; background:#101722; color:var(--txt); border:1px solid var(--line);
+    border-radius:13px; padding:13px 8px; font-size:14px; cursor:pointer; display:flex; flex-direction:column;
+    align-items:center; gap:5px; font-weight:600}
+  button.ctl .i{font-size:19px}
+  button.ctl:active{transform:scale(.97)}
+  button.ctl.on{border-color:var(--acc); color:var(--acc); background:#0d1a18}
+  button.ctl.rec{border-color:var(--danger); color:var(--danger)}
+  button.ctl.off{opacity:.55}
+  .primary{width:100%; background:linear-gradient(135deg,var(--acc),#19b2c9); color:#04222b; border:0;
+    border-radius:14px; padding:16px; font-size:16.5px; font-weight:750; cursor:pointer; margin-top:6px}
+  .primary:active{transform:scale(.985)}
+  .ghost{background:transparent; border:1px solid var(--line); color:var(--dim); border-radius:12px;
+    padding:11px; font-size:13.5px; cursor:pointer; width:100%; margin-top:8px}
+  .status{font-size:12.5px; color:var(--dim); text-align:center; margin-top:10px; min-height:17px}
+  .status.ok{color:var(--acc)} .status.err{color:var(--danger)} .status.warn{color:var(--warn)}
+  .pill{display:inline-flex; align-items:center; gap:6px; font-size:11.5px; padding:3px 9px;
+    border-radius:999px; background:#0e141c; border:1px solid var(--line); color:var(--dim); margin-left:auto}
+  .pill .d{width:7px; height:7px; border-radius:50%; background:#54677d}
+  .pill.ok{color:var(--acc); border-color:#1d4438} .pill.ok .d{background:var(--acc)}
+  .pill.err{color:var(--danger)} .pill.err .d{background:var(--danger)}
+  input.roomin{width:100%; background:#0e141c; border:1px solid var(--line); color:var(--acc);
+    font-family:ui-monospace,Menlo,Consolas,monospace; font-size:30px; font-weight:800; letter-spacing:10px;
+    text-align:center; padding:14px 8px; border-radius:14px; text-transform:uppercase; outline:none}
+  input.roomin:focus{border-color:var(--acc)}
+  .toast{position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(20px);
+    background:#1d2836; border:1px solid var(--line); color:var(--txt); padding:10px 18px;
+    border-radius:999px; font-size:13.5px; opacity:0; pointer-events:none; transition:.25s; z-index:50}
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+  .backlink{display:inline-block; color:var(--dim); font-size:13.5px; text-decoration:none; margin:2px 2px 12px}
+  .sharebox{display:flex; gap:8px; margin-top:10px}
+  .sharebox input{flex:1; background:#0e141c; border:1px solid var(--line); color:var(--dim);
+    border-radius:11px; padding:11px; font-size:12px; outline:none; min-width:0}
+  .sharebox button{background:#101722; border:1px solid var(--line); color:var(--txt); border-radius:11px;
+    padding:0 14px; font-size:13px; cursor:pointer; font-weight:600; white-space:nowrap}
+  .h{font-size:13px; text-transform:uppercase; letter-spacing:1.4px; color:var(--dim); margin:2px 0 12px}
+  .hint{font-size:12.5px; color:var(--dim); line-height:1.5; margin-top:10px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🎥</div>
+  <div>
+    <h1>CamCast</h1>
+    <div class="sub">One phone streams → another phone watches. Free &amp; self-hosted.</div>
+  </div>
+  <span class="pill" id="netPill"><span class="d"></span><span id="netTxt">idle</span></span>
+</header>
+
+<!-- ================= HOME ================= -->
+<section class="screen" id="scrHome">
+  <button class="bigbtn" id="btnGoCast">
+    <span class="ico">📡</span>
+    <span><b>SHARE this phone</b>
+      <small>Stream front/back camera, mic &amp; screen to your other phone</small></span>
+  </button>
+  <button class="bigbtn" id="btnGoView">
+    <span class="ico">👁️</span>
+    <span><b>WATCH on this phone</b>
+      <small>Enter the room code and see the live stream</small></span>
+  </button>
+
+  <div class="card">
+    <div class="h">How it works</div>
+    <ol class="steps">
+      <li>On the <b>sharing phone</b> tap “SHARE” → <b>START</b>. Allow camera &amp; mic.</li>
+      <li>You get a <b>6-letter room code</b> + a share link.</li>
+      <li>Open the link (or enter the code) on your <b>other phone</b> → <b>Connect</b>.</li>
+      <li>Live video &amp; audio appear in seconds. Video is peer-to-peer &amp; encrypted.</li>
+    </ol>
+    <div class="legal">Use only on phones <b>you own</b>, with everyone’s knowledge — spying on
+      someone else’s device is a crime in most countries. Android &amp; iOS always show
+      camera/mic indicators while in use. Works best on Chrome/Edge (Android, PC, Mac).
+      Screen share is not available on iPhone browsers.</div>
+  </div>
+</section>
+
+<!-- ================= CAST ================= -->
+<section class="screen" id="scrCast" hidden>
+  <a class="backlink" href="#" data-back>← Back</a>
+  <div class="stage">
+    <video id="localV" autoplay playsinline muted></video>
+    <div class="placeholder" id="castPh">Tap START to begin sharing<br>(camera + microphone)</div>
+    <div class="onair" id="onAir"><span class="dot"></span>ON AIR <span id="onAirT">0:00</span></div>
+  </div>
+
+  <div id="castIdle">
+    <button class="primary" id="btnStart">START BROADCASTING</button>
+    <div class="hint">You’ll be asked for permission to use the camera and microphone.
+      Keep this page open while sharing.</div>
+  </div>
+
+  <div id="castLive" hidden>
+    <div class="room">
+      <div>
+        <div class="lbl">Room code</div>
+        <div class="code" id="roomCode">······</div>
+      </div>
+    </div>
+    <div class="sharebox">
+      <input id="shareUrl" readonly>
+      <button id="btnShare">Share</button>
+    </div>
+    <div class="row">
+      <button class="ctl on" id="btnCam"><span class="i">🔄</span>Flip cam</button>
+      <button class="ctl on" id="btnMic"><span class="i">🎤</span>Mic on</button>
+      <button class="ctl" id="btnScreen"><span class="i">🖥️</span>Screen</button>
+    </div>
+    <div class="row">
+      <button class="ctl rec" id="btnStop" style="flex:1 1 100%"><span class="i">⏹</span>STOP</button>
+    </div>
+    <div class="status" id="castStatus">Connecting…</div>
+  </div>
+</section>
+
+<!-- ================= VIEW ================= -->
+<section class="screen" id="scrView" hidden>
+  <a class="backlink" href="#" data-back>← Back</a>
+  <div class="stage">
+    <video id="remoteV" autoplay playsinline></video>
+    <div class="placeholder" id="viewPh">Enter the room code<br>from the sharing phone</div>
+    <div class="tapplay" id="tapPlay">▶ Tap to play</div>
+  </div>
+
+  <div id="viewForm">
+    <div class="room" style="display:block">
+      <div class="lbl">Room code</div>
+      <input class="roomin" id="roomIn" maxlength="6" placeholder="ABC123" autocapitalize="characters"
+             autocomplete="off" spellcheck="false" inputmode="text">
+    </div>
+    <button class="primary" id="btnConnect">CONNECT</button>
+    <div class="hint">Ask the sharing phone for its 6-letter code, or open the link they sent you.</div>
+  </div>
+
+  <div id="viewLive" hidden>
+    <div class="row">
+      <button class="ctl on" id="btnAudio"><span class="i">🔊</span>Sound on</button>
+      <button class="ctl" id="btnFull"><span class="i">⛶</span>Fullscreen</button>
+      <button class="ctl rec" id="btnLeave"><span class="i">⏻</span>Leave</button>
+    </div>
+    <div class="status" id="viewStatus">Connecting…</div>
+  </div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script>/*__MQTT__*/</script>
+<script>/*__APP__*/</script>
+</body>
+</html>

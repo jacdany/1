@@ -1,0 +1,480 @@
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  // Public MQTT brokers (WebSocket/TLS). Ordered by preference; cycled on failure.
+  var BROKERS = [
+    'wss://broker.emqx.io:8084/mqtt',
+    'wss://test.mosquitto.org:8081/mqtt',
+    'wss://broker.hivemq.com:8884/mqtt'
+  ];
+  var ICE_SERVERS = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+  var TOPIC_PREFIX = 'camcast/v1';
+
+  var role = null;                 // 'cast' | 'view'
+  var room = null;
+  var pc = null, mq = null;
+  var localStream = null, screenTrack = null, videoSender = null;
+  var camFacing = 'user', micOn = true;
+  var helloTimer = null, tickTimer = null;
+  var lastOfferAt = 0, answeredAt = 0, offering = false, lastOfferSdp = '', lastRemoteOffer = '';
+  var onAirFrom = 0;
+  var started = false;
+
+  // ---------------------------------------------------------- ui helpers
+  function show(id) {
+    var scr = document.querySelectorAll('.screen');
+    for (var i = 0; i < scr.length; i++) scr[i].hidden = (scr[i].id !== id);
+    window.scrollTo(0, 0);
+  }
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('show'); }, 2200);
+  }
+  function pill(txt, cls) {
+    var p = $('netPill'); p.className = 'pill ' + (cls || '');
+    $('netTxt').textContent = txt;
+  }
+  function status(id, txt, cls) {
+    var e = $(id); if (!e) return;
+    e.textContent = txt; e.className = 'status ' + (cls || '');
+  }
+  function genRoom() {
+    var abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no ambiguous chars
+    var s = '';
+    for (var i = 0; i < 6; i++) s += abc[Math.floor(Math.random() * abc.length)];
+    return s;
+  }
+  function viewerUrl(code) {
+    return location.origin + location.pathname + '?mode=view&room=' + code;
+  }
+
+  // ---------------------------------------------------------- signaling (MQTT)
+  function topicFor(role_, code) {
+    // caster listens on /in  (hello from viewer)
+    // viewer listens on /out (offer from caster)
+    return TOPIC_PREFIX + '/' + code + (role_ === 'cast' ? '/in' : '/out');
+  }
+  function topicPub(role_, code) {
+    return TOPIC_PREFIX + '/' + code + (role_ === 'cast' ? '/out' : '/in');
+  }
+
+  function connectSignaling(code, myRole, onMsg) {
+    return new Promise(function (resolve, reject) {
+      var idx = 0, settled = false, cur = null;
+
+      function attempt() {
+        var url = BROKERS[idx];
+        status(myRole === 'cast' ? 'castStatus' : 'viewStatus',
+          'Signaling: ' + url.replace('wss://', '').split('/')[0] + ' …');
+        var c = mqtt.connect(url, {
+          connectTimeout: 8000, reconnectPeriod: 5000, keepalive: 30,
+          clean: true, resubscribe: true, protocolVersion: 4
+        });
+        cur = c;
+        c.on('connect', function () {
+          c.subscribe(topicFor(myRole, code), { qos: 1 }, function (err) {
+            if (err) return;
+            if (!settled) { settled = true; resolve(c); }
+            pill('signaling ✓', 'ok');
+          });
+        });
+        c.on('message', function (t, p) {
+          if (t !== topicFor(myRole, code)) return;
+          var m; try { m = JSON.parse(p.toString()); } catch (e) { return; }
+          onMsg(m);
+        });
+        c.on('error', function () {
+          if (!settled) {
+            try { c.end(true); } catch (e) {}
+            idx++;
+            if (idx < BROKERS.length) attempt();
+            else reject(new Error('Could not reach any signaling server'));
+          }
+        });
+        c.on('close', function () {
+          if (settled) pill('signaling …', '');
+        });
+        c.on('reconnect', function () { pill('reconnecting …', ''); });
+      }
+      attempt();
+    });
+  }
+
+  function pub(obj) {
+    if (!mq || !room) return;
+    mq.publish(topicPub(role, room), JSON.stringify(obj), { qos: 1 });
+  }
+
+  // ---------------------------------------------------------- webrtc helpers
+  function waitIceComplete(peer, ms) {
+    ms = ms || 3500;
+    return new Promise(function (res) {
+      if (peer.iceGatheringState === 'complete') return res();
+      var done = false;
+      function finish() {
+        if (done) return; done = true;
+        peer.removeEventListener('icegatheringstatechange', check);
+        clearTimeout(timer); res();
+      }
+      function check() { if (peer.iceGatheringState === 'complete') finish(); }
+      var timer = setTimeout(finish, ms);
+      peer.addEventListener('icegatheringstatechange', check);
+    });
+  }
+
+  function newPeer() {
+    var p = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    p.onconnectionstatechange = function () {
+      var st = p.connectionState;
+      if (role === 'cast') {
+        status('castStatus', 'Peer: ' + st, st === 'connected' ? 'ok' : (st === 'failed' ? 'err' : ''));
+      } else {
+        status('viewStatus', st === 'connected' ? 'Live ✓' : 'Peer: ' + st,
+          st === 'connected' ? 'ok' : (st === 'failed' ? 'err' : ''));
+        if (st === 'failed' || st === 'disconnected') startHellos();
+        if (st === 'connected') stopHellos();
+      }
+      pill(st === 'connected' ? 'peer ✓' : 'peer ' + st, st === 'connected' ? 'ok' : (st === 'failed' ? 'err' : ''));
+    };
+    p.oniceconnectionstatechange = function () {
+      if (p.iceConnectionState === 'failed' && role === 'cast') { answeredAt = 0; sendOffer(true); }
+    };
+    return p;
+  }
+
+  // ---------------------------------------------------------- CASTER
+  async function startCaster() {
+    if (started) return;
+    room = genRoom();
+    status('castStatus', 'Requesting camera & microphone …');
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: camFacing, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+    } catch (e) {
+      status('castStatus', 'Camera/mic permission denied (' + (e.name || e.message) + ')', 'err');
+      return;
+    }
+    started = true;
+    $('localV').srcObject = localStream;
+    $('castPh').style.display = 'none';
+    $('castIdle').hidden = true;
+    $('castLive').hidden = false;
+    $('roomCode').textContent = room;
+    $('shareUrl').value = viewerUrl(room);
+    $('onAir').classList.add('show');
+    onAirFrom = Date.now();
+    tickTimer = setInterval(function () {
+      var s = Math.floor((Date.now() - onAirFrom) / 1000);
+      $('onAirT').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    }, 1000);
+    requestWakeLock();
+
+    pc = newPeer();
+    localStream.getTracks().forEach(function (t) { pc.addTrack(t, localStream); });
+    videoSender = pc.getSenders().find(function (s) { return s.track && s.track.kind === 'video'; });
+
+    try {
+      mq = await connectSignaling(room, 'cast', onCasterMsg);
+    } catch (e) {
+      status('castStatus', e.message, 'err');
+      return;
+    }
+    status('castStatus', 'Waiting for viewer … share the code or link', 'warn');
+    await sendOffer(false);
+  }
+
+  async function sendOffer(iceRestart) {
+    if (!pc || offering) return;
+    offering = true;
+    try {
+      lastOfferAt = Date.now();
+      var offer = await pc.createOffer(iceRestart ? { iceRestart: true } : {});
+      await pc.setLocalDescription(offer);
+      await waitIceComplete(pc);
+      lastOfferSdp = pc.localDescription.sdp;
+      pub({ t: 'offer', sdp: lastOfferSdp });
+      if (answeredAt) status('castStatus', 'Viewer connected ✓ live', 'ok');
+    } catch (e) {
+      status('castStatus', 'Offer failed: ' + e.message, 'err');
+    } finally { offering = false; }
+  }
+
+  function onCasterMsg(m) {
+    if (m.t === 'hello') {
+      var need = !answeredAt || answeredAt < lastOfferAt ||
+        (pc && (pc.connectionState === 'failed'));
+      if (need) sendOffer(false);
+    } else if (m.t === 'answer') {
+      if (!pc || !m.sdp) return;
+      if (m.sdp === lastOfferSdp) return; // stale duplicate
+      pc.setRemoteDescription({ type: 'answer', sdp: m.sdp })
+        .then(function () {
+          answeredAt = Date.now();
+          status('castStatus', 'Viewer connected ✓ live', 'ok');
+          pill('live ✓', 'ok');
+        })
+        .catch(function (e) {
+          status('castStatus', 'Answer error: ' + e.message, 'err');
+        });
+    } else if (m.t === 'bye') {
+      answeredAt = 0;
+      status('castStatus', 'Viewer left — waiting for a new viewer …', 'warn');
+    }
+  }
+
+  async function flipCamera() {
+    if (!localStream) return;
+    camFacing = (camFacing === 'user') ? 'environment' : 'user';
+    try {
+      var ns = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: camFacing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false
+      });
+      var newT = ns.getVideoTracks()[0];
+      var oldT = localStream.getVideoTracks()[0];
+      localStream.removeTrack(oldT); oldT.stop();
+      localStream.addTrack(newT);
+      $('localV').srcObject = localStream;
+      if (videoSender && !screenTrack) await videoSender.replaceTrack(newT);
+      toast(camFacing === 'user' ? 'Front camera' : 'Back camera');
+    } catch (e) { toast('Camera switch failed: ' + e.name); }
+  }
+
+  function toggleMic() {
+    if (!localStream) return;
+    micOn = !micOn;
+    localStream.getAudioTracks().forEach(function (t) { t.enabled = micOn; });
+    var b = $('btnMic');
+    b.classList.toggle('on', micOn);
+    b.classList.toggle('off', !micOn);
+    b.innerHTML = '<span class="i">' + (micOn ? '🎤' : '🔇') + '</span>' + (micOn ? 'Mic on' : 'Mic off');
+    toast(micOn ? 'Microphone on' : 'Microphone muted');
+  }
+
+  async function toggleScreen() {
+    if (!videoSender) return;
+    if (screenTrack) {
+      screenTrack.stop(); screenTrack = null;
+      var cam = localStream && localStream.getVideoTracks()[0];
+      if (cam) await videoSender.replaceTrack(cam);
+      $('btnScreen').classList.remove('on');
+      $('btnScreen').innerHTML = '<span class="i">🖥️</span>Screen';
+      toast('Back to camera');
+      return;
+    }
+    try {
+      var ds = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false });
+      screenTrack = ds.getVideoTracks()[0];
+      await videoSender.replaceTrack(screenTrack);
+      $('btnScreen').classList.add('on');
+      $('btnScreen').innerHTML = '<span class="i">🖥️</span>Sharing';
+      $('localV').srcObject = ds;
+      screenTrack.onended = function () {
+        screenTrack = null;
+        var c = localStream && localStream.getVideoTracks()[0];
+        if (c && videoSender) videoSender.replaceTrack(c);
+        $('localV').srcObject = localStream;
+        $('btnScreen').classList.remove('on');
+        $('btnScreen').innerHTML = '<span class="i">🖥️</span>Screen';
+      };
+      toast('Sharing screen');
+    } catch (e) {
+      if (e.name !== 'NotAllowedError') toast('Screen share: ' + e.name);
+    }
+  }
+
+  function stopCaster() {
+    pub({ t: 'bye' });
+    if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+    stopWakeLock();
+    if (screenTrack) { try { screenTrack.stop(); } catch (e) {} screenTrack = null; }
+    if (localStream) { localStream.getTracks().forEach(function (t) { t.stop(); }); localStream = null; }
+    if (pc) { try { pc.close(); } catch (e) {} pc = null; }
+    if (mq) { try { mq.end(true); } catch (e) {} mq = null; }
+    started = false; answeredAt = 0; lastOfferSdp = '';
+    $('localV').srcObject = null;
+    $('castPh').style.display = '';
+    $('castIdle').hidden = false;
+    $('castLive').hidden = true;
+    $('onAir').classList.remove('show');
+    status('castStatus', '');
+    pill('idle', '');
+    show('scrHome');
+  }
+
+  // ---------------------------------------------------------- VIEWER
+  async function startViewer(code) {
+    room = code;
+    status('viewStatus', 'Connecting to room ' + code + ' …');
+    $('viewPh').style.display = 'none';
+    $('viewForm').hidden = true;
+    $('viewLive').hidden = false;
+
+    try {
+      mq = await connectSignaling(code, 'view', onViewerMsg);
+    } catch (e) {
+      status('viewStatus', e.message, 'err');
+      $('viewForm').hidden = false; $('viewLive').hidden = true;
+      $('viewPh').style.display = '';
+      return;
+    }
+    if (!pc) {
+      pc = newPeer();
+      pc.ontrack = function (ev) {
+        var v = $('remoteV');
+        if (v.srcObject !== ev.streams[0]) v.srcObject = ev.streams[0];
+        $('viewPh').style.display = 'none';
+        var p = v.play();
+        if (p && p.catch) p.catch(function () { $('tapPlay').classList.add('show'); });
+      };
+    }
+    startHellos();
+    status('viewStatus', 'Waiting for the sharing phone …', 'warn');
+  }
+
+  function startHellos() {
+    if (helloTimer) return;
+    pub({ t: 'hello' });
+    helloTimer = setInterval(function () {
+      if (!pc || pc.connectionState !== 'connected') pub({ t: 'hello' });
+    }, 3000);
+  }
+  function stopHellos() {
+    if (helloTimer) { clearInterval(helloTimer); helloTimer = null; }
+  }
+
+  async function onViewerMsg(m) {
+    if (m.t === 'offer') {
+      if (!pc || !m.sdp || m.sdp === lastRemoteOffer) return;
+      lastRemoteOffer = m.sdp;
+      try {
+        await pc.setRemoteDescription({ type: 'offer', sdp: m.sdp });
+        var ans = await pc.createAnswer();
+        await pc.setLocalDescription(ans);
+        await waitIceComplete(pc);
+        pub({ t: 'answer', sdp: pc.localDescription.sdp });
+        status('viewStatus', 'Connecting media …', 'warn');
+      } catch (e) {
+        status('viewStatus', 'Negotiation error: ' + e.message, 'err');
+        lastRemoteOffer = '';
+      }
+    } else if (m.t === 'bye') {
+      status('viewStatus', 'Sharing phone stopped the stream.', 'err');
+      startHellos(); // wait for it to come back
+    }
+  }
+
+  function stopViewer() {
+    pub({ t: 'bye' });
+    stopHellos();
+    if (pc) { try { pc.close(); } catch (e) {} pc = null; }
+    if (mq) { try { mq.end(true); } catch (e) {} mq = null; }
+    lastRemoteOffer = '';
+    var v = $('remoteV'); v.srcObject = null;
+    $('tapPlay').classList.remove('show');
+    $('viewPh').style.display = '';
+    $('viewForm').hidden = false;
+    $('viewLive').hidden = true;
+    status('viewStatus', '');
+    pill('idle', '');
+    show('scrHome');
+  }
+
+  // ---------------------------------------------------------- wake lock
+  async function requestWakeLock() {
+    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); }
+    catch (e) {}
+  }
+  function stopWakeLock() {
+    if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && role === 'cast' && started && !wakeLock) requestWakeLock();
+  });
+
+  // ---------------------------------------------------------- wire up UI
+  $('btnGoCast').onclick = function () { role = 'cast'; show('scrCast'); };
+  $('btnGoView').onclick = function () { role = 'view'; show('scrView'); $('roomIn').focus(); };
+
+  var backs = document.querySelectorAll('[data-back]');
+  for (var i = 0; i < backs.length; i++) {
+    backs[i].onclick = function (e) {
+      e.preventDefault();
+      if (started && role === 'cast') { toast('Stop the broadcast first'); return; }
+      if (role === 'view' && mq) stopViewer();
+      role = null; show('scrHome');
+    };
+  }
+
+  $('btnStart').onclick = function () { role = 'cast'; startCaster(); };
+  $('btnStop').onclick = stopCaster;
+  $('btnCam').onclick = flipCamera;
+  $('btnMic').onclick = toggleMic;
+  $('btnScreen').onclick = toggleScreen;
+
+  $('btnShare').onclick = function () {
+    var url = viewerUrl(room);
+    if (navigator.share) {
+      navigator.share({ title: 'CamCast live stream', text: 'Room code: ' + room, url: url }).catch(function () {});
+    } else {
+      copy(url); toast('Viewer link copied — send it to your other phone');
+    }
+  };
+  function copy(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(function () {});
+    } else {
+      var ta = document.createElement('textarea'); ta.value = text;
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  }
+
+  $('roomIn').addEventListener('input', function () {
+    this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  });
+  $('btnConnect').onclick = function () {
+    var code = $('roomIn').value.trim();
+    if (code.length !== 6) { toast('Enter the 6-character room code'); return; }
+    role = 'view'; startViewer(code);
+  };
+  $('roomIn').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') $('btnConnect').click();
+  });
+
+  $('btnLeave').onclick = stopViewer;
+  $('btnAudio').onclick = function () {
+    var v = $('remoteV'); v.muted = !v.muted;
+    this.innerHTML = '<span class="i">' + (v.muted ? '🔇' : '🔊') + '</span>' + (v.muted ? 'Sound off' : 'Sound on');
+    this.classList.toggle('on', !v.muted);
+    if (!v.muted) v.play().catch(function () {});
+  };
+  $('btnFull').onclick = function () {
+    var v = $('remoteV');
+    if (v.requestFullscreen) v.requestFullscreen().catch(function () {});
+    else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+  };
+  $('tapPlay').onclick = function () {
+    $('remoteV').play().then(function () { $('tapPlay').classList.remove('show'); }).catch(function () {});
+  };
+
+  // ---------------------------------------------------------- deep link (?mode=view&room=XXXXXX)
+  (function initFromUrl() {
+    var q = new URLSearchParams(location.search);
+    var mode = q.get('mode'), code = (q.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (mode === 'view' && code.length === 6) {
+      role = 'view';
+      $('roomIn').value = code;
+      show('scrView');
+      // auto-connect (no permission needed to watch)
+      startViewer(code);
+    } else if (mode === 'cast') {
+      role = 'cast'; show('scrCast');
+    }
+  })();
+
+})();
