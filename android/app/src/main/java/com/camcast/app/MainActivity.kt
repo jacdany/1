@@ -9,7 +9,6 @@ import android.content.ServiceConnection
 import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.PixelCopy
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -18,6 +17,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.view.PixelCopy
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
