@@ -52,6 +52,7 @@ private val C_WARN = 0xFFFFB020.toInt()
 class MainActivity : Activity() {
 
     companion object {
+        private const val REQ_PERMS_ONBOARD = 100
         private const val REQ_PERMS = 101
         private const val REQ_SCREEN = 102
         private const val ROOM_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -169,10 +170,21 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.btnConnect).setOnClickListener { connectViewer() }
         btnSound.setOnClickListener { toggleSound() }
         findViewById<Button>(R.id.btnLeave).setOnClickListener { stopViewer() }
+
+        // first-run guided permission setup
+        findViewById<Button>(R.id.btnPermAllow).setOnClickListener {
+            requestPermissions(neededPermissions(), REQ_PERMS_ONBOARD)
+        }
+        findViewById<TextView>(R.id.btnPermLater).setOnClickListener {
+            prefs().edit().putBoolean("onboarded", true).apply()
+            showScreen(screenHome)
+        }
+        if (needsOnboarding()) showScreen(screenPerm) else showScreen(screenHome)
     }
 
     override fun onBackPressed() {
         when {
+            screenPerm.visibility == View.VISIBLE -> showScreen(screenHome)
             screenCast.visibility == View.VISIBLE -> backFromCast()
             screenView.visibility == View.VISIBLE -> stopViewer()
             else -> super.onBackPressed()
@@ -253,6 +265,7 @@ class MainActivity : Activity() {
 
     // ------------------------------------------------------------ ui helpers
     private fun showScreen(target: View) {
+        screenPerm.visibility = if (target === screenPerm) View.VISIBLE else View.GONE
         screenHome.visibility = if (target === screenHome) View.VISIBLE else View.GONE
         screenCast.visibility = if (target === screenCast) View.VISIBLE else View.GONE
         screenView.visibility = if (target === screenView) View.VISIBLE else View.GONE
@@ -285,14 +298,27 @@ class MainActivity : Activity() {
     }
 
     // ------------------------------------------------------------ permissions
+    private fun prefs() = getSharedPreferences("camcast", MODE_PRIVATE)
+
+    /** Everything this app legitimately uses: camera, mic, and (Android 13+) notifications. */
+    private fun neededPermissions(): Array<String> {
+        val list = ArrayList<String>()
+        list.add(Manifest.permission.CAMERA)
+        list.add(Manifest.permission.RECORD_AUDIO)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            list.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        return list.toTypedArray()
+    }
+
+    /** First launch shows the guided permission screen until the user decides. */
+    private fun needsOnboarding(): Boolean {
+        if (prefs().getBoolean("onboarded", false)) return false
+        return neededPermissions().any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+    }
+
     private fun ensureCasterPerms(): Boolean {
-        val need = ArrayList<String>()
-        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            need.add(Manifest.permission.CAMERA)
-        }
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            need.add(Manifest.permission.RECORD_AUDIO)
-        }
+        val need = neededPermissions().filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (need.isNotEmpty()) {
             requestPermissions(need.toTypedArray(), REQ_PERMS)
             return false
@@ -302,11 +328,20 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQ_PERMS) {
-            if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
-                startCaster()
-            } else {
-                toast("Camera and microphone permission are required to share")
+        prefs().edit().putBoolean("onboarded", true).apply()
+        when (requestCode) {
+            REQ_PERMS_ONBOARD -> {
+                showScreen(screenHome)
+                val camOk = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                val micOk = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                if (camOk && micOk) toast("All set — tap SHARE to start broadcasting")
+                else toast("Skipped — you'll be asked again when you tap SHARE")
+            }
+            REQ_PERMS -> {
+                val camOk = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                val micOk = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                if (camOk && micOk) startCaster()
+                else toast("Camera and microphone permission are required to share")
             }
         }
     }
@@ -930,3 +965,4 @@ class MainActivity : Activity() {
         offering = false
     }
 }
+

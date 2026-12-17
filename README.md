@@ -67,7 +67,8 @@ Native Kotlin app in [`android/`](android/) — same protocol as the web page, s
 
 Features: front/back camera flip, microphone mute, screen capture
 (MediaProjection + foreground-service notification), room codes, wake-lock while
-broadcasting, interop with the web viewer.
+broadcasting, interop with the web viewer, and a first-open guided permission setup
+(camera, microphone, notifications).
 
 ### Install
 

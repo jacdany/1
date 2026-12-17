@@ -53,6 +53,67 @@
             android:textSize="11sp" />
     </LinearLayout>
 
+    <!-- ============ FIRST-RUN PERMISSIONS ============ -->
+    <LinearLayout
+        android:id="@+id/screenPerm"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="🔐"
+            android:textSize="52sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:gravity="center"
+            android:text="Two quick permissions"
+            android:textColor="#E8EEF6"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center"
+            android:lineSpacingMultiplier="1.4"
+            android:paddingEnd="12dp"
+            android:paddingStart="12dp"
+            android:text="To broadcast from this phone, CamCast needs:\n\n📷 Camera — to send your video\n🎤 Microphone — to send your voice\n🔔 Notifications — Android requires this while screen sharing\n\nWatching on this phone needs no permissions."
+            android:textColor="#8FA3BA"
+            android:textSize="14.5sp" />
+
+        <Button
+            android:id="@+id/btnPermAllow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="26dp"
+            android:background="#19B2C9"
+            android:padding="16dp"
+            android:text="ALLOW ACCESS"
+            android:textColor="#04222B"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnPermLater"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:padding="10dp"
+            android:text="Maybe later — just let me watch"
+            android:textColor="#6D7F93"
+            android:textSize="13.5sp" />
+    </LinearLayout>
+
     <!-- ============ HOME ============ -->
     <LinearLayout
         android:id="@+id/screenHome"
