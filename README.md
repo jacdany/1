@@ -27,7 +27,7 @@ https://camcast.vercel.app
 **Mirror (SHA-pinned fallback):**
 
 ```
-https://htmlpreview.github.io/?https://raw.githubusercontent.com/jacdany/1/bb925722ab07ac719e65341ee4d50f62d25b73c9/web/index.html
+https://htmlpreview.github.io/?https://raw.githubusercontent.com/jacdany/1/72418b32f1d0208f96c8355aaf2fae5dfdcf2434/web/index.html
 ```
 
 > Why not jsDelivr? jsDelivr deliberately serves `.html` files as `text/plain`
@@ -61,11 +61,14 @@ latest APK.
 
 ### How to use the web page
 
-1. **Phone A (sharing):** open the link → **SHARE this phone** → **START** →
-   allow camera + mic. You get a **6-letter room code** and a *Share* button.
+1. **Phone A (sharing):** open the link → **Front & Back Cam · Mic · Screen
+   Share** → **START** → allow camera + mic. You get a **6-letter room code**
+   and a *Share* button.
 2. **Phone B (watching):** open the link (or the shared `?mode=view&room=XXXXXX`
-   link) → **WATCH** → enter the code → **CONNECT**.
+   link) → **Live View · Screenshot** → enter the code → **CONNECT**.
 3. Controls on Phone A: 🔄 flip camera · 🎤 mute mic · 🖥 share screen · ⏹ stop.
+   Controls on Phone B: 🔊 sound · 📸 screenshot (saves a PNG of the live
+   video) · ⛶ fullscreen · ⏻ leave.
 
 Works in Chrome/Edge on Android, Windows, macOS, Linux. (iPhone browsers cannot
 capture the screen; camera + mic work.)
@@ -78,9 +81,10 @@ Native Kotlin app in [`android/`](android/) — same protocol as the web page, s
 **any mix works** (APK ↔ web, APK ↔ APK, web ↔ web).
 
 Features: front/back camera flip, microphone mute, screen capture
-(MediaProjection + foreground-service notification), room codes, wake-lock while
-broadcasting, interop with the web viewer, and a first-open guided permission setup
-(camera, microphone, notifications).
+(MediaProjection + foreground-service notification), viewer-side 📸 screenshot
+(saves to `Pictures/CamCast`), room codes, wake-lock while broadcasting,
+interop with the web viewer, and a first-open guided permission setup (camera,
+microphone, notifications).
 
 ### Install
 
@@ -98,6 +102,8 @@ The APK is also built automatically by GitHub Actions on every push:
 - `CAMERA`, `RECORD_AUDIO` — asked when you tap START
 - Screen capture — Android's own consent dialog, plus a persistent
   foreground-service notification while sharing (required by Android 14+)
+- Screenshot — no permission needed; images go to `Pictures/CamCast` (Android
+  10+) or the app’s own folder on older versions
 - Nothing runs in the background and there is no auto-start
 
 ---
