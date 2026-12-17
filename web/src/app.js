@@ -466,6 +466,24 @@
     this.classList.toggle('on', !v.muted);
     if (!v.muted) v.play().catch(function () {});
   };
+  $('btnShot').onclick = function () {
+    var v = $('remoteV');
+    if (!v.videoWidth || !v.videoHeight) { toast('No live video to capture yet'); return; }
+    try {
+      var c = document.createElement('canvas');
+      c.width = v.videoWidth; c.height = v.videoHeight;
+      c.getContext('2d').drawImage(v, 0, 0);
+      c.toBlob(function (b) {
+        if (!b) { toast('Screenshot failed'); return; }
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(b);
+        a.download = 'camcast-' + (room || 'live') + '-' + Date.now() + '.png';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 8000);
+        toast('📸 Screenshot saved');
+      }, 'image/png');
+    } catch (e) { toast('Screenshot failed'); }
+  };
   $('btnFull').onclick = function () {
     var v = $('remoteV');
     if (v.requestFullscreen) v.requestFullscreen().catch(function () {});

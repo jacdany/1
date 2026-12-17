@@ -6,11 +6,15 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.ContentValues
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.PixelCopy
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -19,6 +23,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
+import android.provider.MediaStore
 import android.widget.Toast
 import org.json.JSONObject
 import org.webrtc.AudioSource
@@ -43,6 +48,8 @@ import org.webrtc.VideoFrame
 import org.webrtc.VideoSource
 import org.webrtc.VideoTrack
 import org.webrtc.RendererCommon
+
+import java.io.File
 
 private val C_DIM = 0xFF8FA3BA.toInt()
 private val C_OK = 0xFF2DD4A7.toInt()
@@ -172,6 +179,7 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.btnConnect).setOnClickListener { connectViewer() }
         btnSound.setOnClickListener { toggleSound() }
         findViewById<Button>(R.id.btnLeave).setOnClickListener { stopViewer() }
+        findViewById<Button>(R.id.btnShot).setOnClickListener { takeScreenshot() }
 
         // first-run guided permission setup
         findViewById<Button>(R.id.btnPermAllow).setOnClickListener {
@@ -286,6 +294,45 @@ class MainActivity : Activity() {
     private fun setViewStatus(msg: String, color: Int = C_DIM) {
         viewStatus.text = msg
         viewStatus.setTextColor(color)
+    }
+
+    private fun takeScreenshot() {
+        val w = remoteRender.width
+        val h = remoteRender.height
+        if (w == 0 || h == 0) { toast("No live video yet"); return }
+        runCatching {
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            PixelCopy.request(remoteRender, bmp, { result ->
+                if (result == PixelCopy.SUCCESS) saveShot(bmp) else toast("Screenshot failed")
+            }, Handler(Looper.getMainLooper()))
+        }.onFailure { toast("Screenshot failed") }
+    }
+
+    private fun saveShot(bmp: Bitmap) {
+        val name = "CamCast_${System.currentTimeMillis()}.png"
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 29) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/CamCast")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+                val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                    ?: error("insert failed")
+                contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    ?: error("stream failed")
+                values.clear()
+                values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                contentResolver.update(uri, values, null, null)
+                toast("📸 Saved to Pictures/CamCast")
+            } else {
+                val dir = File(getExternalFilesDir(Environment.DIRECTORY_PICTURES), "CamCast").apply { mkdirs() }
+                val f = File(dir, name)
+                f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                toast("📸 Saved to Pictures/CamCast (app folder)")
+            }
+        }.onFailure { toast("Screenshot failed") }
     }
 
     private fun toast(msg: String) {

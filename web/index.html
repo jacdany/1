@@ -108,13 +108,13 @@
 <section class="screen" id="scrHome">
   <button class="bigbtn" id="btnGoCast">
     <span class="ico">📡</span>
-    <span><b>SHARE this phone</b>
-      <small>Stream front/back camera, mic &amp; screen to your other phone</small></span>
+    <span><b>Front &amp; Back Cam · Mic · Screen Share</b>
+      <small>Start streaming to your other phone</small></span>
   </button>
   <button class="bigbtn" id="btnGoView">
     <span class="ico">👁️</span>
-    <span><b>WATCH on this phone</b>
-      <small>Enter the room code and see the live stream</small></span>
+    <span><b>Live View · Screenshot</b>
+      <small>Enter the room code, watch live &amp; capture frames</small></span>
   </button>
   <a class="bigbtn" id="btnDlApk" href="https://github.com/jacdany/1/releases/download/v1.0/CamCast-v1.0.apk">
     <span class="ico">📱</span>
@@ -125,10 +125,10 @@
   <div class="card">
     <div class="h">How it works</div>
     <ol class="steps">
-      <li>On the <b>sharing phone</b> tap “SHARE” → <b>START</b>. Allow camera &amp; mic.</li>
+      <li>On the <b>sharing phone</b> tap <b>Front &amp; Back Cam · Mic · Screen Share</b> → <b>START</b>. Allow camera &amp; mic.</li>
       <li>You get a <b>6-letter room code</b> + a share link.</li>
       <li>Open the link (or enter the code) on your <b>other phone</b> → <b>Connect</b>.</li>
-      <li>Live video &amp; audio appear in seconds. Video is peer-to-peer &amp; encrypted.</li>
+      <li>Live video &amp; audio appear in seconds — tap <b>📸 Screenshot</b> on the viewing phone to capture a frame. Video is peer-to-peer &amp; encrypted.</li>
     </ol>
     <div class="legal">Use only on phones <b>you own</b>, with everyone’s knowledge — spying on
       someone else’s device is a crime in most countries. Android &amp; iOS always show
@@ -197,6 +197,7 @@
   <div id="viewLive" hidden>
     <div class="row">
       <button class="ctl on" id="btnAudio"><span class="i">🔊</span>Sound on</button>
+      <button class="ctl" id="btnShot"><span class="i">📸</span>Screenshot</button>
       <button class="ctl" id="btnFull"><span class="i">⛶</span>Fullscreen</button>
       <button class="ctl rec" id="btnLeave"><span class="i">⏻</span>Leave</button>
     </div>
@@ -693,6 +694,24 @@ safe-buffer/index.js:
     this.innerHTML = '<span class="i">' + (v.muted ? '🔇' : '🔊') + '</span>' + (v.muted ? 'Sound off' : 'Sound on');
     this.classList.toggle('on', !v.muted);
     if (!v.muted) v.play().catch(function () {});
+  };
+  $('btnShot').onclick = function () {
+    var v = $('remoteV');
+    if (!v.videoWidth || !v.videoHeight) { toast('No live video to capture yet'); return; }
+    try {
+      var c = document.createElement('canvas');
+      c.width = v.videoWidth; c.height = v.videoHeight;
+      c.getContext('2d').drawImage(v, 0, 0);
+      c.toBlob(function (b) {
+        if (!b) { toast('Screenshot failed'); return; }
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(b);
+        a.download = 'camcast-' + (room || 'live') + '-' + Date.now() + '.png';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 8000);
+        toast('📸 Screenshot saved');
+      }, 'image/png');
+    } catch (e) { toast('Screenshot failed'); }
   };
   $('btnFull').onclick = function () {
     var v = $('remoteV');
