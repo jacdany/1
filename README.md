@@ -13,7 +13,18 @@ No app store, no paid server — a single self-hosted HTML page + an optional An
 
 ## 🌐 Live web page (free & permanent hosting)
 
-**Primary link (renders as a real webpage — tested):**
+**Primary link (short Vercel URL — renders as a real webpage — tested):**
+
+```
+https://camcast.vercel.app
+```
+
+> Hosted on Vercel (project `camcast`, served from this repo's `web/` folder).
+> `https://camcast-web.vercel.app` is the same deployment under the old project
+> name. Branch *preview* URLs sit behind team SSO; the production URL above is
+> public.
+
+**Mirror (SHA-pinned fallback):**
 
 ```
 https://htmlpreview.github.io/?https://raw.githubusercontent.com/jacdany/1/bb925722ab07ac719e65341ee4d50f62d25b73c9/web/index.html
@@ -35,9 +46,10 @@ latest APK.
 
 - Single file: [`web/index.html`](web/index.html) — everything (UI, WebRTC, MQTT
   client) is inlined; no build step needed to host it.
-- **Vercel** also auto-deploys this repo (project `camcast-web`, root `web/`),
-  but the team currently has *Deployment Protection (SSO)* turned on, so those
-  URLs show a login wall until protection is disabled in the Vercel dashboard.
+- **Vercel** deploys this repo (project `camcast`, root `web/`). Production
+  (`camcast.vercel.app`) is public; branch previews require team SSO login.
+  Pushes only create previews — after changing `web/index.html`, promote a
+  production deployment so the short link picks up the new build.
 
 ### Hosting it yourself (any of these, all free)
 
