@@ -60,6 +60,7 @@ class MainActivity : Activity() {
 
     // ---- views ----
     private lateinit var statusPill: TextView
+    private lateinit var screenPerm: View
     private lateinit var screenHome: View
     private lateinit var screenCast: View
     private lateinit var screenView: View
@@ -125,6 +126,7 @@ class MainActivity : Activity() {
         setContentView(R.layout.activity_main)
 
         statusPill = findViewById(R.id.statusPill)
+        screenPerm = findViewById(R.id.screenPerm)
         screenHome = findViewById(R.id.screenHome)
         screenCast = findViewById(R.id.screenCast)
         screenView = findViewById(R.id.screenView)
