@@ -123,6 +123,9 @@ Phone B (viewer)  ──┘
 - Media is **peer-to-peer** — video never touches a server.
 - Room codes are 6 characters (≈2 billion combinations).
 - Non-trickle ICE: the full SDP (with all candidates) travels in one message.
+- The APK reports its permission state to the page (`{t:"perms"}` every 3 s), so
+  the webpage shows a live "📱 APK phone" permission panel (camera / mic /
+  notifications / screen share).
 
 ### Self-host the signaling (more private / more reliable)
 

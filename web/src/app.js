@@ -28,6 +28,22 @@
     for (var i = 0; i < scr.length; i++) scr[i].hidden = (scr[i].id !== id);
     window.scrollTo(0, 0);
   }
+  var apkPerms = null;
+  function renderPerms() {
+    var boxes = document.querySelectorAll('[data-permbox]');
+    for (var i = 0; i < boxes.length; i++) {
+      var b = boxes[i];
+      if (!apkPerms) { b.hidden = true; continue; }
+      var f = function (v) { return v ? '<span class="ok">✓</span>' : '<span class="no">✗</span>'; };
+      b.innerHTML = '📱 <b>APK phone</b> — Camera ' + f(!!apkPerms.cam) + ' · Mic ' + f(!!apkPerms.mic) +
+        ' · Notifications ' + f(!!apkPerms.n) + ' · Screen share ' +
+        (apkPerms.s ? '<span class="ok">on</span>' : '<span class="no">off</span>');
+      b.hidden = false;
+    }
+  }
+  function hidePerms() { apkPerms = null; renderPerms(); }
+  function onPermsMsg(m) { apkPerms = m; renderPerms(); }
+
   function toast(msg) {
     var t = $('toast'); t.textContent = msg; t.classList.add('show');
     clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('show'); }, 2200);
@@ -233,9 +249,12 @@
         .catch(function (e) {
           status('castStatus', 'Answer error: ' + e.message, 'err');
         });
+    } else if (m.t === 'perms') {
+      onPermsMsg(m);
     } else if (m.t === 'bye') {
       answeredAt = 0;
       status('castStatus', 'Viewer left — waiting for a new viewer …', 'warn');
+      hidePerms();
     }
   }
 
@@ -314,6 +333,7 @@
     $('castLive').hidden = true;
     $('onAir').classList.remove('show');
     status('castStatus', '');
+    hidePerms();
     pill('idle', '');
     show('scrHome');
   }
@@ -374,8 +394,11 @@
         status('viewStatus', 'Negotiation error: ' + e.message, 'err');
         lastRemoteOffer = '';
       }
+    } else if (m.t === 'perms') {
+      onPermsMsg(m);
     } else if (m.t === 'bye') {
       status('viewStatus', 'Sharing phone stopped the stream.', 'err');
+      hidePerms();
       startHellos(); // wait for it to come back
     }
   }
@@ -392,6 +415,7 @@
     $('viewForm').hidden = false;
     $('viewLive').hidden = true;
     status('viewStatus', '');
+    hidePerms();
     pill('idle', '');
     show('scrHome');
   }
@@ -409,8 +433,15 @@
   });
 
   // ---------------------------------------------------------- wire up UI
-  $('btnGoCast').onclick = function () { role = 'cast'; show('scrCast'); };
+  function onboarded() { try { return !!localStorage.getItem('camcast.onboard'); } catch (e) { return false; } }
+  function setOnboarded() { try { localStorage.setItem('camcast.onboard', '1'); } catch (e) {} }
+  $('btnGoCast').onclick = function () {
+    if (!onboarded()) { show('scrPerm'); return; }
+    role = 'cast'; show('scrCast');
+  };
   $('btnGoView').onclick = function () { role = 'view'; show('scrView'); $('roomIn').focus(); };
+  $('btnPermAllow').onclick = function () { setOnboarded(); role = 'cast'; show('scrCast'); };
+  $('btnPermLater').onclick = function () { setOnboarded(); role = 'view'; show('scrView'); $('roomIn').focus(); };
 
   var backs = document.querySelectorAll('[data-back]');
   for (var i = 0; i < backs.length; i++) {

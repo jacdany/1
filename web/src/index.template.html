@@ -68,6 +68,10 @@
   .primary:active{transform:scale(.985)}
   .ghost{background:transparent; border:1px solid var(--line); color:var(--dim); border-radius:12px;
     padding:11px; font-size:13.5px; cursor:pointer; width:100%; margin-top:8px}
+  .permbox{font-size:12.5px; text-align:center; margin-top:8px; padding:8px 10px; border:1px solid var(--line);
+    border-radius:12px; background:#0e141c; color:var(--dim); line-height:1.7}
+  .permbox b{color:var(--txt)}
+  .permbox .ok{color:var(--acc)} .permbox .no{color:var(--danger)}
   .status{font-size:12.5px; color:var(--dim); text-align:center; margin-top:10px; min-height:17px}
   .status.ok{color:var(--acc)} .status.err{color:var(--danger)} .status.warn{color:var(--warn)}
   .pill{display:inline-flex; align-items:center; gap:6px; font-size:11.5px; padding:3px 9px;
@@ -137,6 +141,23 @@
   </div>
 </section>
 
+<!-- ================= PERMISSION GUIDE ================= -->
+<section class="screen" id="scrPerm" hidden>
+  <a class="backlink" href="#" data-back>← Back</a>
+  <div class="card">
+    <div class="h">🔐 Two quick permissions</div>
+    <div class="steps" style="padding-left:0">
+      To broadcast from this phone, CamCast needs:<br><br>
+      📷 <b>Camera</b> — to send your video<br>
+      🎤 <b>Microphone</b> — to send your voice<br><br>
+      Watching on this phone needs no permissions.
+    </div>
+    <button class="primary" id="btnPermAllow">ALLOW ACCESS</button>
+    <button class="ghost" id="btnPermLater">Maybe later — just let me watch</button>
+    <div class="legal">The browser shows its own permission prompt when you tap START.</div>
+  </div>
+</section>
+
 <!-- ================= CAST ================= -->
 <section class="screen" id="scrCast" hidden>
   <a class="backlink" href="#" data-back>← Back</a>
@@ -172,6 +193,7 @@
       <button class="ctl rec" id="btnStop" style="flex:1 1 100%"><span class="i">⏹</span>STOP</button>
     </div>
     <div class="status" id="castStatus">Connecting…</div>
+    <div class="permbox" data-permbox hidden></div>
   </div>
 </section>
 
@@ -202,6 +224,7 @@
       <button class="ctl rec" id="btnLeave"><span class="i">⏻</span>Leave</button>
     </div>
     <div class="status" id="viewStatus">Connecting…</div>
+    <div class="permbox" data-permbox hidden></div>
   </div>
 </section>
 

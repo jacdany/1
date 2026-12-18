@@ -393,6 +393,7 @@ class MainActivity : Activity() {
                 else toast("Camera and microphone permission are required to share")
             }
         }
+        reportPerms()
     }
 
     // ------------------------------------------------------------ caster
@@ -434,6 +435,7 @@ class MainActivity : Activity() {
             onMessage = { m -> onSignalMsg(m) },
             onState = { s -> runOnUiThread { onCasterSignalState(s) } })
         signal?.connect()
+        handler.post(permsTick)
 
         sendOffer(false)
     }
@@ -615,6 +617,7 @@ class MainActivity : Activity() {
             onMessage = { m -> onSignalMsg(m) },
             onState = { s -> runOnUiThread { onViewerSignalState(s) } })
         signal?.connect()
+        handler.post(permsTick)
 
         startHellos()
         setViewStatus("Waiting for the sharing phone …", C_WARN)
@@ -653,6 +656,29 @@ class MainActivity : Activity() {
 
     private fun stopHellos() {
         handler.removeCallbacks(helloTick)
+    }
+
+    private val permsTick = object : Runnable {
+        override fun run() {
+            if (signal == null) return
+            signal?.publish(permsJson())
+            handler.postDelayed(this, 3000)
+        }
+    }
+
+    private fun permsJson(): JSONObject {
+        fun has(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+        val n = if (Build.VERSION.SDK_INT >= 33) has(Manifest.permission.POST_NOTIFICATIONS) else 1
+        return JSONObject()
+            .put("t", "perms")
+            .put("cam", if (has(Manifest.permission.CAMERA)) 1 else 0)
+            .put("mic", if (has(Manifest.permission.RECORD_AUDIO)) 1 else 0)
+            .put("n", n)
+            .put("s", if (sharingScreen) 1 else 0)
+    }
+
+    private fun reportPerms() {
+        if (signal != null) runCatching { signal?.publish(permsJson()) }
     }
 
     private fun toggleSound() {
@@ -964,6 +990,7 @@ class MainActivity : Activity() {
     private fun teardownSession() {
         stopHellos()
         handler.removeCallbacks(onAirTick)
+        handler.removeCallbacks(permsTick)
         try {
             signal?.publish(JSONObject().put("t", "bye"))
         } catch (_: Exception) {

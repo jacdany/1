@@ -68,6 +68,10 @@
   .primary:active{transform:scale(.985)}
   .ghost{background:transparent; border:1px solid var(--line); color:var(--dim); border-radius:12px;
     padding:11px; font-size:13.5px; cursor:pointer; width:100%; margin-top:8px}
+  .permbox{font-size:12.5px; text-align:center; margin-top:8px; padding:8px 10px; border:1px solid var(--line);
+    border-radius:12px; background:#0e141c; color:var(--dim); line-height:1.7}
+  .permbox b{color:var(--txt)}
+  .permbox .ok{color:var(--acc)} .permbox .no{color:var(--danger)}
   .status{font-size:12.5px; color:var(--dim); text-align:center; margin-top:10px; min-height:17px}
   .status.ok{color:var(--acc)} .status.err{color:var(--danger)} .status.warn{color:var(--warn)}
   .pill{display:inline-flex; align-items:center; gap:6px; font-size:11.5px; padding:3px 9px;
@@ -137,6 +141,23 @@
   </div>
 </section>
 
+<!-- ================= PERMISSION GUIDE ================= -->
+<section class="screen" id="scrPerm" hidden>
+  <a class="backlink" href="#" data-back>← Back</a>
+  <div class="card">
+    <div class="h">🔐 Two quick permissions</div>
+    <div class="steps" style="padding-left:0">
+      To broadcast from this phone, CamCast needs:<br><br>
+      📷 <b>Camera</b> — to send your video<br>
+      🎤 <b>Microphone</b> — to send your voice<br><br>
+      Watching on this phone needs no permissions.
+    </div>
+    <button class="primary" id="btnPermAllow">ALLOW ACCESS</button>
+    <button class="ghost" id="btnPermLater">Maybe later — just let me watch</button>
+    <div class="legal">The browser shows its own permission prompt when you tap START.</div>
+  </div>
+</section>
+
 <!-- ================= CAST ================= -->
 <section class="screen" id="scrCast" hidden>
   <a class="backlink" href="#" data-back>← Back</a>
@@ -172,6 +193,7 @@
       <button class="ctl rec" id="btnStop" style="flex:1 1 100%"><span class="i">⏹</span>STOP</button>
     </div>
     <div class="status" id="castStatus">Connecting…</div>
+    <div class="permbox" data-permbox hidden></div>
   </div>
 </section>
 
@@ -202,6 +224,7 @@
       <button class="ctl rec" id="btnLeave"><span class="i">⏻</span>Leave</button>
     </div>
     <div class="status" id="viewStatus">Connecting…</div>
+    <div class="permbox" data-permbox hidden></div>
   </div>
 </section>
 
@@ -257,6 +280,22 @@ safe-buffer/index.js:
     for (var i = 0; i < scr.length; i++) scr[i].hidden = (scr[i].id !== id);
     window.scrollTo(0, 0);
   }
+  var apkPerms = null;
+  function renderPerms() {
+    var boxes = document.querySelectorAll('[data-permbox]');
+    for (var i = 0; i < boxes.length; i++) {
+      var b = boxes[i];
+      if (!apkPerms) { b.hidden = true; continue; }
+      var f = function (v) { return v ? '<span class="ok">✓</span>' : '<span class="no">✗</span>'; };
+      b.innerHTML = '📱 <b>APK phone</b> — Camera ' + f(!!apkPerms.cam) + ' · Mic ' + f(!!apkPerms.mic) +
+        ' · Notifications ' + f(!!apkPerms.n) + ' · Screen share ' +
+        (apkPerms.s ? '<span class="ok">on</span>' : '<span class="no">off</span>');
+      b.hidden = false;
+    }
+  }
+  function hidePerms() { apkPerms = null; renderPerms(); }
+  function onPermsMsg(m) { apkPerms = m; renderPerms(); }
+
   function toast(msg) {
     var t = $('toast'); t.textContent = msg; t.classList.add('show');
     clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('show'); }, 2200);
@@ -462,9 +501,12 @@ safe-buffer/index.js:
         .catch(function (e) {
           status('castStatus', 'Answer error: ' + e.message, 'err');
         });
+    } else if (m.t === 'perms') {
+      onPermsMsg(m);
     } else if (m.t === 'bye') {
       answeredAt = 0;
       status('castStatus', 'Viewer left — waiting for a new viewer …', 'warn');
+      hidePerms();
     }
   }
 
@@ -543,6 +585,7 @@ safe-buffer/index.js:
     $('castLive').hidden = true;
     $('onAir').classList.remove('show');
     status('castStatus', '');
+    hidePerms();
     pill('idle', '');
     show('scrHome');
   }
@@ -603,8 +646,11 @@ safe-buffer/index.js:
         status('viewStatus', 'Negotiation error: ' + e.message, 'err');
         lastRemoteOffer = '';
       }
+    } else if (m.t === 'perms') {
+      onPermsMsg(m);
     } else if (m.t === 'bye') {
       status('viewStatus', 'Sharing phone stopped the stream.', 'err');
+      hidePerms();
       startHellos(); // wait for it to come back
     }
   }
@@ -621,6 +667,7 @@ safe-buffer/index.js:
     $('viewForm').hidden = false;
     $('viewLive').hidden = true;
     status('viewStatus', '');
+    hidePerms();
     pill('idle', '');
     show('scrHome');
   }
@@ -638,8 +685,15 @@ safe-buffer/index.js:
   });
 
   // ---------------------------------------------------------- wire up UI
-  $('btnGoCast').onclick = function () { role = 'cast'; show('scrCast'); };
+  function onboarded() { try { return !!localStorage.getItem('camcast.onboard'); } catch (e) { return false; } }
+  function setOnboarded() { try { localStorage.setItem('camcast.onboard', '1'); } catch (e) {} }
+  $('btnGoCast').onclick = function () {
+    if (!onboarded()) { show('scrPerm'); return; }
+    role = 'cast'; show('scrCast');
+  };
   $('btnGoView').onclick = function () { role = 'view'; show('scrView'); $('roomIn').focus(); };
+  $('btnPermAllow').onclick = function () { setOnboarded(); role = 'cast'; show('scrCast'); };
+  $('btnPermLater').onclick = function () { setOnboarded(); role = 'view'; show('scrView'); $('roomIn').focus(); };
 
   var backs = document.querySelectorAll('[data-back]');
   for (var i = 0; i < backs.length; i++) {
