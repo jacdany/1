@@ -10,7 +10,6 @@ import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.media.MediaController
 import android.media.MediaPlayer
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
@@ -30,10 +29,10 @@ import android.provider.MediaStore
 import android.widget.Toast
 import android.widget.ArrayAdapter
 import android.widget.ImageView
+import android.widget.MediaController
 import android.widget.ListView
 import android.widget.VideoView
 import org.json.JSONObject
-import org.webrtc.AudioSink
 import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
 import org.webrtc.Camera2Enumerator
@@ -362,7 +361,7 @@ class MainActivity : Activity() {
     }
 
     // ------------------------------------------------------- call recording
-    private val callRecSink = object : AudioSink {
+    private val callRecSink = object : AudioTrack.AudioTrackSink {
         override fun onData(
             buffer: ByteBuffer,
             bitsPerSample: Int,
