@@ -34,6 +34,7 @@ import android.widget.ListView
 import android.widget.VideoView
 import org.json.JSONObject
 import org.webrtc.AudioSource
+import org.webrtc.AudioTrackSink
 import org.webrtc.AudioTrack
 import org.webrtc.Camera2Enumerator
 import org.webrtc.DefaultVideoDecoderFactory
@@ -361,13 +362,14 @@ class MainActivity : Activity() {
     }
 
     // ------------------------------------------------------- call recording
-    private val callRecSink = object : AudioTrack.AudioTrackSink {
+    private val callRecSink = object : AudioTrackSink {
         override fun onData(
             buffer: ByteBuffer,
             bitsPerSample: Int,
             sampleRate: Int,
             channels: Int,
-            numberOfFrames: Int
+            numberOfFrames: Int,
+            absoluteCaptureTimestampMs: Long
         ) {
             synchronized(recLock) {
                 if (!recording) return
