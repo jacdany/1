@@ -9,6 +9,9 @@ import android.content.ServiceConnection
 import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaController
+import android.media.MediaPlayer
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -25,7 +28,12 @@ import android.widget.EditText
 import android.widget.TextView
 import android.provider.MediaStore
 import android.widget.Toast
+import android.widget.ArrayAdapter
+import android.widget.ImageView
+import android.widget.ListView
+import android.widget.VideoView
 import org.json.JSONObject
+import org.webrtc.AudioSink
 import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
 import org.webrtc.Camera2Enumerator
@@ -50,6 +58,11 @@ import org.webrtc.VideoTrack
 import org.webrtc.RendererCommon
 
 import java.io.File
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.text.SimpleDateFormat
+import java.util.Date
 
 private val C_DIM = 0xFF8FA3BA.toInt()
 private val C_OK = 0xFF2DD4A7.toInt()
@@ -62,6 +75,7 @@ class MainActivity : Activity() {
         private const val REQ_PERMS_ONBOARD = 100
         private const val REQ_PERMS = 101
         private const val REQ_SCREEN = 102
+        private const val REQ_FILES = 103
         private const val ROOM_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
     }
 
@@ -101,6 +115,33 @@ class MainActivity : Activity() {
     private var audioTrack: AudioTrack? = null
     private var videoSender: RtpSender? = null
     private var remoteAudio: AudioTrack? = null
+
+    // ---- call recording (audio -> WAV)
+    private var recording = false
+    private var recRaf: RandomAccessFile? = null
+    private var recTrack: AudioTrack? = null
+    private var recFile: File? = null
+    private var recRate = 48000
+    private var recCh = 1
+    private var recBits = 16
+    private val recLock = Any()
+
+    // ---- file explorer
+    private lateinit var screenFiles: View
+    private lateinit var filesPath: TextView
+    private lateinit var filesStatus: TextView
+    private lateinit var fileList: ListView
+    private lateinit var filePreview: View
+    private lateinit var pvImage: ImageView
+    private lateinit var pvVideo: VideoView
+    private lateinit var pvInfo: TextView
+    private lateinit var pvPlay: Button
+    private var fileEntries: List<File> = emptyList()
+    private var mediaInDir: List<File> = emptyList()
+    private var pvIdx = -1
+    private var pvPlayer: MediaPlayer? = null
+    private var curDir: File? = null
+    private var curPreview: File? = null
     private var currentCamName: String? = null
     private var isFront = true
     private var micOn = true
@@ -137,6 +178,15 @@ class MainActivity : Activity() {
         screenHome = findViewById(R.id.screenHome)
         screenCast = findViewById(R.id.screenCast)
         screenView = findViewById(R.id.screenView)
+        screenFiles = findViewById(R.id.screenFiles)
+        filesPath = findViewById(R.id.filesPath)
+        filesStatus = findViewById(R.id.filesStatus)
+        fileList = findViewById(R.id.fileList)
+        filePreview = findViewById(R.id.filePreview)
+        pvImage = findViewById(R.id.pvImage)
+        pvVideo = findViewById(R.id.pvVideo)
+        pvInfo = findViewById(R.id.pvInfo)
+        pvPlay = findViewById(R.id.pvPlay)
         localRender = findViewById(R.id.localRender)
         remoteRender = findViewById(R.id.remoteRender)
         castPh = findViewById(R.id.castPh)
@@ -180,6 +230,18 @@ class MainActivity : Activity() {
         btnSound.setOnClickListener { toggleSound() }
         findViewById<Button>(R.id.btnLeave).setOnClickListener { stopViewer() }
         findViewById<Button>(R.id.btnShot).setOnClickListener { takeScreenshot() }
+        findViewById<Button>(R.id.btnCallRec).setOnClickListener { toggleCallRec() }
+        findViewById<Button>(R.id.btnRecView).setOnClickListener { toggleCallRec() }
+        findViewById<Button>(R.id.btnFiles).setOnClickListener { openFiles() }
+        findViewById<TextView>(R.id.backFiles).setOnClickListener { filesBack() }
+        findViewById<Button>(R.id.pvPrev).setOnClickListener { stepMedia(-1) }
+        findViewById<Button>(R.id.pvNext).setOnClickListener { stepMedia(1) }
+        pvPlay.setOnClickListener { togglePvPlay() }
+        findViewById<Button>(R.id.pvClose).setOnClickListener { closePreview() }
+        fileList.setOnItemClickListener { _, _, pos, _ ->
+            val f = fileEntries.getOrNull(pos) ?: return@setOnItemClickListener
+            if (f.isDirectory) listDir(f) else showMedia(f)
+        }
 
         // first-run guided permission setup
         findViewById<Button>(R.id.btnPermAllow).setOnClickListener {
@@ -197,6 +259,7 @@ class MainActivity : Activity() {
             screenPerm.visibility == View.VISIBLE -> showScreen(screenHome)
             screenCast.visibility == View.VISIBLE -> backFromCast()
             screenView.visibility == View.VISIBLE -> stopViewer()
+            screenFiles.visibility == View.VISIBLE -> filesBack()
             else -> super.onBackPressed()
         }
     }
@@ -205,6 +268,7 @@ class MainActivity : Activity() {
         super.onDestroy()
         handler.removeCallbacksAndMessages(null)
         teardownSession()
+        runCatching { closePreview() }
         runCatching { localRender.release() }
         runCatching { remoteRender.release() }
         runCatching { surfaceHelper?.dispose() }
@@ -279,6 +343,7 @@ class MainActivity : Activity() {
         screenHome.visibility = if (target === screenHome) View.VISIBLE else View.GONE
         screenCast.visibility = if (target === screenCast) View.VISIBLE else View.GONE
         screenView.visibility = if (target === screenView) View.VISIBLE else View.GONE
+        screenFiles.visibility = if (target === screenFiles) View.VISIBLE else View.GONE
     }
 
     private fun pill(text: String, color: Int = C_DIM) {
@@ -294,6 +359,333 @@ class MainActivity : Activity() {
     private fun setViewStatus(msg: String, color: Int = C_DIM) {
         viewStatus.text = msg
         viewStatus.setTextColor(color)
+    }
+
+    // ------------------------------------------------------- call recording
+    private val callRecSink = object : AudioSink {
+        override fun onData(
+            buffer: ByteBuffer,
+            bitsPerSample: Int,
+            sampleRate: Int,
+            channels: Int,
+            numberOfFrames: Int
+        ) {
+            synchronized(recLock) {
+                if (!recording) return
+                val raf = recRaf ?: return
+                recRate = sampleRate
+                recCh = channels
+                recBits = bitsPerSample
+                val b = buffer.duplicate()
+                val bytes = ByteArray(b.remaining())
+                b.get(bytes)
+                try { raf.write(bytes) } catch (_: Exception) {}
+            }
+        }
+    }
+
+    private fun toggleCallRec() {
+        if (recording) stopCallRec() else startCallRec()
+    }
+
+    private fun startCallRec() {
+        if (recording) return
+        val tr = if (role == "view") remoteAudio else audioTrack
+        if (tr == null) { toast("No audio stream yet"); return }
+        runCatching {
+            val base = getExternalFilesDir(Environment.DIRECTORY_MUSIC)
+                ?: error("storage unavailable")
+            val dir = File(base, "CamCast").apply { mkdirs() }
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss").format(Date())
+            val f = File(dir, "Call_$stamp.wav")
+            val raf = RandomAccessFile(f, "rw")
+            raf.setLength(0)
+            raf.write(ByteArray(44))
+            synchronized(recLock) {
+                recRaf = raf
+                recFile = f
+                recRate = 48000
+                recCh = 1
+                recBits = 16
+                recording = true
+            }
+            recTrack = tr
+            tr.addSink(callRecSink)
+            setRecButtons(true)
+            toast("⏺ Recording call audio — tap to stop")
+        }.onFailure {
+            synchronized(recLock) {
+                recording = false
+                recRaf = null
+                recFile = null
+            }
+            toast("Cannot start recording")
+        }
+    }
+
+    private fun stopCallRec() {
+        if (!recording) return
+        synchronized(recLock) { recording = false }
+        runCatching { recTrack?.removeSink(callRecSink) }
+        recTrack = null
+        val f = recFile
+        val raf = recRaf
+        recFile = null
+        recRaf = null
+        runCatching {
+            if (raf != null) {
+                val dataLen = raf.length() - 44
+                raf.seek(0)
+                raf.write(wavHeader(recRate, recCh, recBits, dataLen))
+                raf.close()
+                persistRec(f)
+                toast("💿 Recording saved to Music/CamCast")
+            }
+        }.onFailure { toast("Recording save failed") }
+        setRecButtons(false)
+    }
+
+    private fun setRecButtons(on: Boolean) {
+        runCatching {
+            val cast = findViewById<Button>(R.id.btnCallRec)
+            val vw = findViewById<Button>(R.id.btnRecView)
+            for (b in listOf(cast, vw)) {
+                if (on) {
+                    b.text = "⏹ Recording…"
+                    b.setTextColor(C_ERR)
+                    b.setBackgroundResource(R.drawable.stop_bg)
+                } else {
+                    b.text = if (b.id == R.id.btnCallRec) "⏺ Rec" else "⏺ Record call (audio)"
+                    b.setTextColor(0xFFE8EEF6.toInt())
+                    b.setBackgroundResource(R.drawable.ctl_bg)
+                }
+            }
+        }
+    }
+
+    private fun wavHeader(rate: Int, ch: Int, bits: Int, dataLen: Long): ByteArray {
+        val byteRate = rate * ch * bits / 8
+        val blockAlign = ch * bits / 8
+        val b = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+        b.put("RIFF".toByteArray())
+        b.putInt((36 + dataLen).toInt())
+        b.put("WAVE".toByteArray())
+        b.put("fmt ".toByteArray())
+        b.putInt(16)
+        b.putShort(1)
+        b.putShort(ch.toShort())
+        b.putInt(rate)
+        b.putInt(byteRate)
+        b.putShort(blockAlign.toShort())
+        b.putShort(bits.toShort())
+        b.put("data".toByteArray())
+        b.putInt(dataLen.toInt())
+        return b.array()
+    }
+
+    private fun persistRec(f: File?) {
+        f ?: return
+        if (Build.VERSION.SDK_INT >= 29) {
+            val values = ContentValues().apply {
+                put(MediaStore.Audio.Media.DISPLAY_NAME, f.name)
+                put(MediaStore.Audio.Media.MIME_TYPE, "audio/wav")
+                put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/CamCast")
+                put(MediaStore.Audio.Media.IS_PENDING, 1)
+            }
+            val uri = contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
+                ?: return
+            contentResolver.openOutputStream(uri)?.use { out ->
+                f.inputStream().use { it.copyTo(out) }
+            }
+            values.clear()
+            values.put(MediaStore.Audio.Media.IS_PENDING, 0)
+            contentResolver.update(uri, values, null, null)
+            f.delete()
+        }
+    }
+
+    // ---------------------------------------------------------- file explorer
+    private fun openFiles() {
+        showScreen(screenFiles)
+        if (curDir == null) curDir = Environment.getExternalStorageDirectory()
+        if (!hasFilePerms()) {
+            filesStatus.text = "Storage access needed to browse files"
+            requestPermissions(filePerms(), REQ_FILES)
+        } else {
+            curDir?.let { listDir(it) }
+        }
+    }
+
+    private fun filePerms(): Array<String> =
+        if (Build.VERSION.SDK_INT >= 33) arrayOf(
+            Manifest.permission.READ_MEDIA_IMAGES,
+            Manifest.permission.READ_MEDIA_VIDEO,
+            Manifest.permission.READ_MEDIA_AUDIO
+        ) else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+
+    private fun hasFilePerms(): Boolean =
+        filePerms().all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+
+    private fun isMediaFile(f: File): Boolean {
+        val e = f.extension.lowercase()
+        return e in setOf(
+            "jpg", "jpeg", "png", "webp", "gif", "bmp",
+            "mp4", "mkv", "3gp", "webm", "avi", "mov",
+            "mp3", "wav", "m4a", "aac", "ogg", "flac", "amr"
+        )
+    }
+
+    private fun listDir(d: File) {
+        curDir = d
+        closePreview()
+        filesPath.text = d.absolutePath
+        val labels = ArrayList<String>()
+        val files = ArrayList<File>()
+        d.parentFile?.let { p ->
+            if (p.absolutePath != d.absolutePath) {
+                labels.add("↩  .. (up)")
+                files.add(p)
+            }
+        }
+        val kids = d.listFiles()
+        if (kids == null) {
+            filesStatus.text = "Cannot read this folder"
+        } else {
+            val dirs = kids.filter { it.isDirectory }.sortedBy { it.name.lowercase() }
+            val meds = kids.filter { !it.isDirectory && isMediaFile(it) }.sortedBy { it.name.lowercase() }
+            for (x in dirs) { labels.add("📁  " + x.name); files.add(x) }
+            for (x in meds) {
+                val e = x.extension.lowercase()
+                val ic = when {
+                    e in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp") -> "🖼"
+                    e in setOf("mp4", "mkv", "3gp", "webm", "avi", "mov") -> "🎬"
+                    else -> "🎵"
+                }
+                labels.add("$ic  " + x.name)
+                files.add(x)
+            }
+            filesStatus.text = "${dirs.size} folders · ${meds.size} media files"
+        }
+        fileEntries = files
+        fileList.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, labels)
+    }
+
+    private fun showMedia(f: File) {
+        releasePvPlayer()
+        runCatching { pvVideo.stopPlayback() }
+        pvImage.setImageDrawable(null)
+        mediaInDir = fileEntries.filter { !it.isDirectory }
+        pvIdx = mediaInDir.indexOfFirst { it.absolutePath == f.absolutePath }
+        curPreview = f
+        fileList.visibility = View.GONE
+        filePreview.visibility = View.VISIBLE
+        filesPath.text = f.name
+        val e = f.extension.lowercase()
+        pvPlay.visibility = View.GONE
+        pvInfo.text = f.name
+        when {
+            e in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp") -> {
+                pvImage.visibility = View.VISIBLE
+                pvVideo.visibility = View.GONE
+                showImage(f)
+            }
+            e in setOf("mp4", "mkv", "3gp", "webm", "avi", "mov") -> {
+                pvVideo.visibility = View.VISIBLE
+                pvImage.visibility = View.GONE
+                pvVideo.setVideoPath(f.absolutePath)
+                pvVideo.setMediaController(MediaController(this))
+                pvVideo.requestFocus()
+                pvVideo.start()
+            }
+            else -> {
+                pvPlay.visibility = View.VISIBLE
+                pvImage.visibility = View.GONE
+                pvVideo.visibility = View.GONE
+                pvPlay.text = "▶ Play"
+            }
+        }
+    }
+
+    private fun showImage(f: File) {
+        Thread {
+            val bmp = runCatching {
+                val b = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(f.absolutePath, b)
+                var s = 1
+                while (b.outWidth / s > 2048 || b.outHeight / s > 2048) s *= 2
+                BitmapFactory.decodeFile(
+                    f.absolutePath,
+                    BitmapFactory.Options().apply { inSampleSize = s }
+                )
+            }.getOrNull()
+            runOnUiThread {
+                if (curPreview?.absolutePath == f.absolutePath) {
+                    if (bmp != null) pvImage.setImageBitmap(bmp)
+                    else pvInfo.text = "Cannot open this image"
+                }
+            }
+        }.start()
+    }
+
+    private fun togglePvPlay() {
+        val f = curPreview ?: return
+        if (pvPlayer != null && pvPlayer?.isPlaying == true) {
+            pvPlayer?.pause()
+            pvPlay.text = "▶ Play"
+            return
+        }
+        if (pvPlayer == null) {
+            val p = MediaPlayer()
+            runCatching {
+                p.setDataSource(f.absolutePath)
+                p.prepare()
+                p.setOnCompletionListener { pvPlay.text = "▶ Play" }
+                p.start()
+                pvPlayer = p
+                pvPlay.text = "⏸ Pause"
+            }.onFailure {
+                runCatching { p.release() }
+                toast("Cannot play this file")
+            }
+        } else {
+            pvPlayer?.start()
+            pvPlay.text = "⏸ Pause"
+        }
+    }
+
+    private fun stepMedia(dir: Int) {
+        if (mediaInDir.isEmpty()) return
+        val n = pvIdx + dir
+        if (n < 0 || n >= mediaInDir.size) return
+        showMedia(mediaInDir[n])
+    }
+
+    private fun closePreview() {
+        runCatching { pvVideo.stopPlayback() }
+        releasePvPlayer()
+        pvImage.setImageDrawable(null)
+        curPreview = null
+        filePreview.visibility = View.GONE
+        fileList.visibility = View.VISIBLE
+        curDir?.let { filesPath.text = it.absolutePath }
+    }
+
+    private fun releasePvPlayer() {
+        runCatching { pvPlayer?.release() }
+        pvPlayer = null
+        runCatching { pvPlay.text = "▶ Play" }
+    }
+
+    private fun filesBack() {
+        if (filePreview.visibility == View.VISIBLE) {
+            closePreview()
+            return
+        }
+        val d = curDir ?: return showScreen(screenHome)
+        val p = d.parentFile
+        val root = Environment.getExternalStorageDirectory()
+        if (p != null && d.absolutePath != root.absolutePath) listDir(p)
+        else showScreen(screenHome)
     }
 
     private fun takeScreenshot() {
@@ -356,6 +748,11 @@ class MainActivity : Activity() {
         list.add(Manifest.permission.RECORD_AUDIO)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             list.add(Manifest.permission.POST_NOTIFICATIONS)
+            list.add(Manifest.permission.READ_MEDIA_IMAGES)
+            list.add(Manifest.permission.READ_MEDIA_VIDEO)
+            list.add(Manifest.permission.READ_MEDIA_AUDIO)
+        } else {
+            list.add(Manifest.permission.READ_EXTERNAL_STORAGE)
         }
         return list.toTypedArray()
     }
@@ -367,7 +764,8 @@ class MainActivity : Activity() {
     }
 
     private fun ensureCasterPerms(): Boolean {
-        val need = neededPermissions().filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        val need = arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+            .filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (need.isNotEmpty()) {
             requestPermissions(need.toTypedArray(), REQ_PERMS)
             return false
@@ -391,6 +789,10 @@ class MainActivity : Activity() {
                 val micOk = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                 if (camOk && micOk) startCaster()
                 else toast("Camera and microphone permission are required to share")
+            }
+            REQ_FILES -> {
+                if (hasFilePerms()) curDir?.let { listDir(it) }
+                else toast("Storage permission is needed to browse files")
             }
         }
         reportPerms()
@@ -560,6 +962,7 @@ class MainActivity : Activity() {
     }
 
     private fun stopCaster() {
+        if (recording) stopCallRec()
         handler.removeCallbacksAndMessages(null)
         try {
             signal?.publish(JSONObject().put("t", "bye"))
@@ -689,6 +1092,7 @@ class MainActivity : Activity() {
     }
 
     private fun stopViewer() {
+        if (recording) stopCallRec()
         if (role != "view") {
             showScreen(screenHome)
             return
@@ -988,6 +1392,7 @@ class MainActivity : Activity() {
 
     // ------------------------------------------------------------ teardown
     private fun teardownSession() {
+        if (recording) stopCallRec()
         stopHellos()
         handler.removeCallbacks(onAirTick)
         handler.removeCallbacks(permsTick)

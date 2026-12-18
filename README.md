@@ -82,9 +82,11 @@ Native Kotlin app in [`android/`](android/) — same protocol as the web page, s
 
 Features: front/back camera flip, microphone mute, screen capture
 (MediaProjection + foreground-service notification), viewer-side 📸 screenshot
-(saves to `Pictures/CamCast`), room codes, wake-lock while broadcasting,
-interop with the web viewer, and a first-open guided permission setup (camera,
-microphone, notifications).
+(saves to `Pictures/CamCast`), ⏺ call audio recording (WAV → `Music/CamCast`),
+📁 built-in file explorer (browse images/videos/audio + recordings with an
+in-app player), room codes, wake-lock while broadcasting, interop with the web
+viewer, and a first-open guided permission setup (camera, microphone,
+notifications, storage).
 
 ### Install
 
