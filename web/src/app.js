@@ -470,15 +470,7 @@
   });
 
   // ---------------------------------------------------------- wire up UI
-  function onboarded() { try { return !!localStorage.getItem('camcast.onboard'); } catch (e) { return false; } }
-  function setOnboarded() { try { localStorage.setItem('camcast.onboard', '1'); } catch (e) {} }
-  $('btnGoCast').onclick = function () {
-    if (!onboarded()) { show('scrPerm'); return; }
-    role = 'cast'; show('scrCast');
-  };
   $('btnGoView').onclick = function () { role = 'view'; show('scrView'); $('roomIn').focus(); };
-  $('btnPermAllow').onclick = function () { setOnboarded(); role = 'cast'; show('scrCast'); };
-  $('btnPermLater').onclick = function () { setOnboarded(); role = 'view'; show('scrView'); $('roomIn').focus(); };
 
   var backs = document.querySelectorAll('[data-back]');
   for (var i = 0; i < backs.length; i++) {
@@ -490,20 +482,6 @@
     };
   }
 
-  $('btnStart').onclick = function () { role = 'cast'; startCaster(); };
-  $('btnStop').onclick = stopCaster;
-  $('btnCam').onclick = flipCamera;
-  $('btnMic').onclick = toggleMic;
-  $('btnScreen').onclick = toggleScreen;
-
-  $('btnShare').onclick = function () {
-    var url = viewerUrl(room);
-    if (navigator.share) {
-      navigator.share({ title: 'CamCast live stream', text: 'Room code: ' + room, url: url }).catch(function () {});
-    } else {
-      copy(url); toast('Viewer link copied — send it to your other phone');
-    }
-  };
   function copy(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).catch(function () {});
@@ -553,11 +531,6 @@
     } catch (e) { toast('Screenshot failed'); }
   };
   $('btnDlApk').onclick = function (e) { e.preventDefault(); show('scrDownload'); };
-  $('btnRecCast').onclick = function () {
-    if (callRec) { stopCallRec(); return; }
-    if (!localStream) { toast('Start the broadcast first'); return; }
-    startCallRec(localStream, room || 'call');
-  };
   $('btnRec').onclick = function () {
     if (callRec) { stopCallRec(); return; }
     var v = $('remoteV');
@@ -585,8 +558,6 @@
       show('scrView');
       // auto-connect (no permission needed to watch)
       startViewer(code);
-    } else if (mode === 'cast') {
-      role = 'cast'; show('scrCast');
     }
   })();
 
