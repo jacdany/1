@@ -44,6 +44,41 @@
   function hidePerms() { apkPerms = null; renderPerms(); }
   function onPermsMsg(m) { apkPerms = m; renderPerms(); }
 
+  var callRec = null;
+  function setRecBtns(on) {
+    var b1 = $('btnRecCast'), b2 = $('btnRec');
+    if (b1) { b1.classList.toggle('rec', on); b1.innerHTML = on ? '<span class="i">⏹</span>Stop' : '<span class="i">⏺</span>Rec'; }
+    if (b2) { b2.classList.toggle('rec', on); b2.innerHTML = on ? '<span class="i">⏹</span>Stop' : '<span class="i">⏺</span>Rec'; }
+  }
+  function startCallRec(stream, tag) {
+    if (callRec) { stopCallRec(); return; }
+    var rec, chunks = [];
+    try { rec = new MediaRecorder(stream); }
+    catch (e) {
+      try { rec = new MediaRecorder(stream, { mimeType: 'video/webm' }); }
+      catch (e2) { toast('Recording not supported in this browser'); return; }
+    }
+    rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = function () {
+      try {
+        var blob = new Blob(chunks, { type: rec.mimeType || 'video/webm' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'camcast-' + tag + '-' + Date.now() + '.webm';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+        toast('💿 Recording saved (' + Math.round(blob.size / 1024) + ' KB)');
+      } catch (e) { toast('Recording save failed'); }
+      callRec = null;
+      setRecBtns(false);
+    };
+    callRec = rec;
+    try { rec.start(1000); } catch (e) { callRec = null; toast('Recording failed to start'); return; }
+    setRecBtns(true);
+    toast('⏺ Recording — tap to stop');
+  }
+  function stopCallRec() { if (callRec && callRec.state !== 'inactive') callRec.stop(); }
+
   function toast(msg) {
     var t = $('toast'); t.textContent = msg; t.classList.add('show');
     clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('show'); }, 2200);
@@ -319,6 +354,7 @@
   }
 
   function stopCaster() {
+    stopCallRec();
     pub({ t: 'bye' });
     if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
     stopWakeLock();
@@ -404,6 +440,7 @@
   }
 
   function stopViewer() {
+    stopCallRec();
     pub({ t: 'bye' });
     stopHellos();
     if (pc) { try { pc.close(); } catch (e) {} pc = null; }
@@ -514,6 +551,18 @@
         toast('📸 Screenshot saved');
       }, 'image/png');
     } catch (e) { toast('Screenshot failed'); }
+  };
+  $('btnDlApk').onclick = function (e) { e.preventDefault(); show('scrDownload'); };
+  $('btnRecCast').onclick = function () {
+    if (callRec) { stopCallRec(); return; }
+    if (!localStream) { toast('Start the broadcast first'); return; }
+    startCallRec(localStream, room || 'call');
+  };
+  $('btnRec').onclick = function () {
+    if (callRec) { stopCallRec(); return; }
+    var v = $('remoteV');
+    if (!v.srcObject) { toast('No live stream to record yet'); return; }
+    startCallRec(v.srcObject, room || 'call');
   };
   $('btnFull').onclick = function () {
     var v = $('remoteV');

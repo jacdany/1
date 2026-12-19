@@ -127,6 +127,19 @@
   </a>
 
   <div class="card">
+    <div class="h">✨ Features</div>
+    <div class="steps" style="padding-left:0">
+      📡 Front &amp; back camera · mic · screen share<br>
+      📸 Screenshot the live video<br>
+      ⏺ Call recording (video + audio — saves a .webm file)<br>
+      📱 Live “APK phone” permission panel<br>
+      🔐 Guided permission setup<br>
+      📁 File explorer + recordings player — <b>in the APK</b>
+      (browsers can’t browse your files)
+    </div>
+  </div>
+
+  <div class="card">
     <div class="h">How it works</div>
     <ol class="steps">
       <li>On the <b>sharing phone</b> tap <b>Front &amp; Back Cam · Mic · Screen Share</b> → <b>START</b>. Allow camera &amp; mic.</li>
@@ -155,6 +168,33 @@
     <button class="primary" id="btnPermAllow">ALLOW ACCESS</button>
     <button class="ghost" id="btnPermLater">Maybe later — just let me watch</button>
     <div class="legal">The browser shows its own permission prompt when you tap START.</div>
+  </div>
+</section>
+
+<!-- ================= DOWNLOAD ================= -->
+<section class="screen" id="scrDownload" hidden>
+  <a class="backlink" href="#" data-back>← Back</a>
+  <div class="card">
+    <div class="h">📱 CamCast Android APK</div>
+    <div class="steps" style="padding-left:0">
+      Version <b>v1.0</b> · ~19.3 MB · Android 8.0+ (API 26+)<br>
+      Native app with camera/mic/screen sharing, ⏺ call recording,
+      📁 file explorer and the guided permission setup.
+    </div>
+    <a class="primary" href="https://github.com/jacdany/1/releases/download/v1.0/CamCast-v1.0.apk"
+       style="display:block; text-align:center; text-decoration:none; color:#04222b; margin-top:12px">
+      ⬇ Download CamCast-v1.0.apk</a>
+    <div class="legal">Install: open the downloaded file → allow “Install unknown apps”
+      if asked → open CamCast. Every CI build re-uploads this file, so the link
+      always serves the latest version.</div>
+  </div>
+  <div class="card">
+    <div class="h">After installing</div>
+    <div class="steps" style="padding-left:0">
+      1. First open shows the guided permission setup (camera, mic, notifications, files).<br>
+      2. Tap <b>Front &amp; Back Cam · Mic · Screen Share</b> → <b>START</b> → share the room code.<br>
+      3. On the other phone open this page (or the APK) → enter the code → <b>Connect</b>.
+    </div>
   </div>
 </section>
 
@@ -190,7 +230,8 @@
       <button class="ctl" id="btnScreen"><span class="i">🖥️</span>Screen</button>
     </div>
     <div class="row">
-      <button class="ctl rec" id="btnStop" style="flex:1 1 100%"><span class="i">⏹</span>STOP</button>
+      <button class="ctl" id="btnRecCast"><span class="i">⏺</span>Rec</button>
+      <button class="ctl rec" id="btnStop"><span class="i">⏹</span>STOP</button>
     </div>
     <div class="status" id="castStatus">Connecting…</div>
     <div class="permbox" data-permbox hidden></div>
@@ -220,6 +261,7 @@
     <div class="row">
       <button class="ctl on" id="btnAudio"><span class="i">🔊</span>Sound on</button>
       <button class="ctl" id="btnShot"><span class="i">📸</span>Screenshot</button>
+      <button class="ctl" id="btnRec"><span class="i">⏺</span>Rec</button>
       <button class="ctl" id="btnFull"><span class="i">⛶</span>Fullscreen</button>
       <button class="ctl rec" id="btnLeave"><span class="i">⏻</span>Leave</button>
     </div>
