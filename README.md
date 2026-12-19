@@ -27,7 +27,7 @@ https://camcast.vercel.app
 **Mirror (SHA-pinned fallback):**
 
 ```
-https://htmlpreview.github.io/?https://raw.githubusercontent.com/jacdany/1/72418b32f1d0208f96c8355aaf2fae5dfdcf2434/web/index.html
+https://htmlpreview.github.io/?https://raw.githubusercontent.com/jacdany/1/ebf89512699efa92d39e4426da8d9dc8d994a6f1/web/index.html
 ```
 
 > Why not jsDelivr? jsDelivr deliberately serves `.html` files as `text/plain`
@@ -40,7 +40,8 @@ https://htmlpreview.github.io/?https://raw.githubusercontent.com/jacdany/1/72418
 https://github.com/jacdany/1/releases/download/v1.0/CamCast-v1.0.apk
 ```
 
-The page itself has a **📱 Download the Android APK** button that opens this link.
+The dashboard’s **📱 Download the Android APK** button opens a download page
+(version, install steps) whose button serves this same link.
 Every CI build re-updates the `v1.0` release asset, so the link always serves the
 latest APK.
 
@@ -66,9 +67,10 @@ latest APK.
    and a *Share* button.
 2. **Phone B (watching):** open the link (or the shared `?mode=view&room=XXXXXX`
    link) → **Live View · Screenshot** → enter the code → **CONNECT**.
-3. Controls on Phone A: 🔄 flip camera · 🎤 mute mic · 🖥 share screen · ⏹ stop.
+3. Controls on Phone A: 🔄 flip camera · 🎤 mute mic · 🖥 share screen ·
+   ⏺ record (saves the call as a .webm file) · ⏹ stop.
    Controls on Phone B: 🔊 sound · 📸 screenshot (saves a PNG of the live
-   video) · ⛶ fullscreen · ⏻ leave.
+   video) · ⏺ record · ⛶ fullscreen · ⏻ leave.
 
 Works in Chrome/Edge on Android, Windows, macOS, Linux. (iPhone browsers cannot
 capture the screen; camera + mic work.)
