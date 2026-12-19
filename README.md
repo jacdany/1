@@ -66,7 +66,7 @@ latest APK.
    Mic · Screen Share** → **START** → allow camera + mic. You get a **6-letter
    room code** and a *Share* button.
 2. **Phone B (the webpage, watching):** open the link (or the shared
-    link) → **Main Dashboard — Live View** → enter the
+   `?mode=view&room=XXXXXX` link) → **Main Dashboard — Live View** → enter the
    code → **CONNECT**.
 3. Controls on the APK: 🔄 flip camera · 🎤 mute mic · 🖥 share screen ·
    ⏺ record · ⏹ stop.
