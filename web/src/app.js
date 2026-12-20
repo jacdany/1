@@ -11,6 +11,7 @@
   ];
   var ICE_SERVERS = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
   var TOPIC_PREFIX = 'camcast/v1';
+  var OPEN_ROOM = 'CAMCAST'; // no-code open room: every device joins this one
 
   var role = null;                 // 'cast' | 'view'
   var room = null;
@@ -91,13 +92,7 @@
     var e = $(id); if (!e) return;
     e.textContent = txt; e.className = 'status ' + (cls || '');
   }
-  function genRoom() {
-    var abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no ambiguous chars
-    var s = '';
-    for (var i = 0; i < 6; i++) s += abc[Math.floor(Math.random() * abc.length)];
-    return s;
-  }
-  function viewerUrl(code) {
+  function viewerUrl() {
     var s = location.search.length > 1 ? location.search.substring(1) : '';
     var base;
     if (/^https?:\/\//.test(s)) {
@@ -111,7 +106,7 @@
     } else {
       base = location.origin + location.pathname;
     }
-    return base + '?mode=view&room=' + code;
+    return base;
   }
 
   // ---------------------------------------------------------- signaling (MQTT)
@@ -211,7 +206,7 @@
   // ---------------------------------------------------------- CASTER
   async function startCaster() {
     if (started) return;
-    room = genRoom();
+    room = OPEN_ROOM;
     status('castStatus', 'Requesting camera & microphone …');
     try {
       localStream = await navigator.mediaDevices.getUserMedia({
@@ -227,8 +222,7 @@
     $('castPh').style.display = 'none';
     $('castIdle').hidden = true;
     $('castLive').hidden = false;
-    $('roomCode').textContent = room;
-    $('shareUrl').value = viewerUrl(room);
+    $('shareUrl').value = viewerUrl();
     $('onAir').classList.add('show');
     onAirFrom = Date.now();
     tickTimer = setInterval(function () {
@@ -247,7 +241,7 @@
       status('castStatus', e.message, 'err');
       return;
     }
-    status('castStatus', 'Waiting for viewer … share the code or link', 'warn');
+    status('castStatus', 'Waiting for viewer … anyone opening the page can watch now', 'warn');
     await sendOffer(false);
   }
 
@@ -377,7 +371,7 @@
   // ---------------------------------------------------------- VIEWER
   async function startViewer(code) {
     room = code;
-    status('viewStatus', 'Connecting to room ' + code + ' …');
+    status('viewStatus', 'Connecting …');
     $('viewPh').style.display = 'none';
     $('viewForm').hidden = true;
     $('viewLive').hidden = false;
@@ -472,13 +466,21 @@
   // ---------------------------------------------------------- wire up UI
   function onboarded() { try { return !!localStorage.getItem('camcast.onboard'); } catch (e) { return false; } }
   function setOnboarded() { try { localStorage.setItem('camcast.onboard', '1'); } catch (e) {} }
+  function openView() {
+    role = 'view'; show('scrView');
+    if (!mq) startViewer(OPEN_ROOM);
+  }
+  function toCast() {
+    if (role === 'view' && mq) stopViewer(); // one role at a time on the shared connection
+    role = 'cast'; show('scrCast');
+  }
   $('btnGoCast').onclick = function () {
     if (!onboarded()) { show('scrPerm'); return; }
-    role = 'cast'; show('scrCast');
+    toCast();
   };
-  $('btnGoView').onclick = function () { role = 'view'; show('scrView'); $('roomIn').focus(); };
-  $('btnPermAllow').onclick = function () { setOnboarded(); role = 'cast'; show('scrCast'); };
-  $('btnPermLater').onclick = function () { setOnboarded(); role = 'view'; show('scrView'); $('roomIn').focus(); };
+  $('btnGoView').onclick = openView;
+  $('btnPermAllow').onclick = function () { setOnboarded(); toCast(); };
+  $('btnPermLater').onclick = function () { setOnboarded(); openView(); };
 
   var backs = document.querySelectorAll('[data-back]');
   for (var i = 0; i < backs.length; i++) {
@@ -497,11 +499,11 @@
   $('btnScreen').onclick = toggleScreen;
 
   $('btnShare').onclick = function () {
-    var url = viewerUrl(room);
+    var url = viewerUrl();
     if (navigator.share) {
-      navigator.share({ title: 'CamCast live stream', text: 'Room code: ' + room, url: url }).catch(function () {});
+      navigator.share({ title: 'CamCast live stream', text: 'Open the CamCast page to watch live:', url: url }).catch(function () {});
     } else {
-      copy(url); toast('Viewer link copied — send it to your other phone');
+      copy(url); toast('Page link copied — open it on your other phone');
     }
   };
 
@@ -515,18 +517,6 @@
       document.body.removeChild(ta);
     }
   }
-
-  $('roomIn').addEventListener('input', function () {
-    this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-  });
-  $('btnConnect').onclick = function () {
-    var code = $('roomIn').value.trim();
-    if (code.length !== 6) { toast('Enter the 6-character room code'); return; }
-    role = 'view'; startViewer(code);
-  };
-  $('roomIn').addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') $('btnConnect').click();
-  });
 
   $('btnLeave').onclick = stopViewer;
   $('btnAudio').onclick = function () {
@@ -575,21 +565,12 @@
     $('remoteV').play().then(function () { $('tapPlay').classList.remove('show'); }).catch(function () {});
   };
 
-  // ---------------------------------------------------------- deep link (?mode=view&room=XXXXXX)
-  (function initFromUrl() {
+  // ---------------------------------------------------------- boot: open the live view automatically (no code)
+  (function boot() {
     var q = new URLSearchParams(location.search);
-    var mode = q.get('mode'), code = (q.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    // A room code alone is enough to open the viewer (works even when hosted
-    // behind a proxy that glues its own params in front of ours).
-    if (code.length === 6) {
-      role = 'view';
-      $('roomIn').value = code;
-      show('scrView');
-      // auto-connect (no permission needed to watch)
-      startViewer(code);
-    } else if (mode === 'cast') {
-      role = 'cast'; show('scrCast');
-    }
+    if (q.get('mode') === 'cast') { role = 'cast'; show('scrCast'); return; }
+    // Every device joins the one open room — just open the page to watch.
+    openView();
   })();
 
 })();

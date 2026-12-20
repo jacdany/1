@@ -137,7 +137,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:lineSpacingMultiplier="1.35"
-            android:text="How it works:\n1. On the sharing phone tap Front &amp; Back Cam · Mic · Screen Share → START and allow camera + mic.\n2. Note the 6-letter room code (or tap Share to send the link).\n3. On your other phone open the web page → enter the code → Connect.\n4. Live video &amp; audio appear in seconds. Media is peer-to-peer and encrypted.\n\nUse only on phones you own, with everyone's knowledge — covert surveillance of someone else's device is a crime in most countries. Android always shows a camera/mic indicator while in use."
+            android:text="How it works:\n1. On the sharing phone tap Front &amp; Back Cam · Mic · Screen Share → START and allow camera + mic.\n2. On your other phone just open the CamCast web page — the live camera appears automatically (no code).\n3. Tap Share to send the page link — anyone who opens it while you’re casting can watch.\n4. Live video &amp; audio appear in seconds. Media is peer-to-peer and encrypted.\n\nUse only on phones you own, with everyone's knowledge — covert surveillance of someone else's device is a crime in most countries. Android always shows a camera/mic indicator while in use."
             android:textColor="#6D7F93"
             android:textSize="12.5sp" />
     </LinearLayout>
@@ -239,7 +239,8 @@
                 android:letterSpacing="1.5"
                 android:text="ROOM CODE"
                 android:textColor="#8FA3BA"
-                android:textSize="11sp" />
+                android:textSize="11sp"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/roomCodeTxt"
@@ -252,7 +253,8 @@
                 android:text="······"
                 android:textColor="#2DD4A7"
                 android:textSize="32sp"
-                android:textStyle="bold" />
+                android:textStyle="bold"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/shareInfo"

@@ -113,7 +113,7 @@
   <button class="bigbtn" id="btnGoView">
     <span class="ico">🎛️</span>
     <span><b>Main Dashboard — Live View</b>
-      <small>Access your APK phone’s viewer: enter the room code &amp; watch live</small></span>
+      <small>Watch your APK phone live — opens automatically, no code</small></span>
   </button>
 
 <button class="bigbtn" id="btnGoCast">
@@ -135,6 +135,7 @@
       ⏺ Call recording (video + audio — saves a .webm file)<br>
       📱 Live “APK phone” permission panel<br>
       🔐 Guided permission setup<br>
+      🔓 No room codes — just open this page and watch<br>
       📁 File explorer + recordings player — <b>in the APK</b>
       (browsers can’t browse your files)
     </div>
@@ -144,8 +145,8 @@
     <div class="h">How it works</div>
     <ol class="steps">
       <li>On the <b>sharing phone</b> (this page or the APK) tap <b>Front &amp; Back Cam · Mic · Screen Share</b> → <b>START</b>. Allow camera &amp; mic.</li>
-      <li>You get a <b>6-letter room code</b> + a share link.</li>
-      <li>Open the link (or enter the code) <b>here</b> → <b>Connect</b>.</li>
+      <li>On any other phone open <b>this page</b> — the live camera appears <b>automatically</b>. No code to enter.</li>
+      <li>⚠ While you’re casting, <b>anyone who opens this page can watch</b> — tap <b>⏹ STOP</b> when you’re done.</li>
       <li>Live video &amp; audio appear in seconds — tap <b>📸 Screenshot</b> or <b>⏺ Rec</b> to capture. Video is peer-to-peer &amp; encrypted.</li>
     </ol>
     <div class="legal">Use only on phones <b>you own</b>, with everyone’s knowledge — spying on
@@ -192,9 +193,9 @@
   <div class="card">
     <div class="h">After installing</div>
     <div class="steps" style="padding-left:0">
-      1. First open shows the guided permission setup (camera, mic, notifications, files).<br>
-      2. Tap <b>Front &amp; Back Cam · Mic · Screen Share</b> → <b>START</b> → share the room code.<br>
-      3. On the other phone open this page (or the APK) → enter the code → <b>Connect</b>.
+      1. First open shows the guided permission setup (camera, mic, notifications).<br>
+      2. Tap <b>Front &amp; Back Cam · Mic · Screen Share</b> → <b>START</b>.<br>
+      3. On the other phone just open this page — the camera appears live, no code.
     </div>
   </div>
 </section>
@@ -215,12 +216,6 @@
   </div>
 
   <div id="castLive" hidden>
-    <div class="room">
-      <div>
-        <div class="lbl">Room code</div>
-        <div class="code" id="roomCode">······</div>
-      </div>
-    </div>
     <div class="sharebox">
       <input id="shareUrl" readonly>
       <button id="btnShare">Share</button>
@@ -244,18 +239,12 @@
   <a class="backlink" href="#" data-back>← Back</a>
   <div class="stage">
     <video id="remoteV" autoplay playsinline></video>
-    <div class="placeholder" id="viewPh">Enter the room code<br>from the sharing phone</div>
+    <div class="placeholder" id="viewPh">Waiting for the sharing phone<br>the live camera appears here</div>
     <div class="tapplay" id="tapPlay">▶ Tap to play</div>
   </div>
 
   <div id="viewForm">
-    <div class="room" style="display:block">
-      <div class="lbl">Room code</div>
-      <input class="roomin" id="roomIn" maxlength="6" placeholder="ABC123" autocapitalize="characters"
-             autocomplete="off" spellcheck="false" inputmode="text">
-    </div>
-    <button class="primary" id="btnConnect">CONNECT</button>
-    <div class="hint">Ask the sharing phone for its 6-letter code, or open the link they sent you.</div>
+    <div class="hint">No code needed — this page connects to the shared camera automatically.</div>
   </div>
 
   <div id="viewLive" hidden>
@@ -306,6 +295,7 @@ safe-buffer/index.js:
   ];
   var ICE_SERVERS = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
   var TOPIC_PREFIX = 'camcast/v1';
+  var OPEN_ROOM = 'CAMCAST'; // no-code open room: every device joins this one
 
   var role = null;                 // 'cast' | 'view'
   var room = null;
@@ -386,13 +376,7 @@ safe-buffer/index.js:
     var e = $(id); if (!e) return;
     e.textContent = txt; e.className = 'status ' + (cls || '');
   }
-  function genRoom() {
-    var abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no ambiguous chars
-    var s = '';
-    for (var i = 0; i < 6; i++) s += abc[Math.floor(Math.random() * abc.length)];
-    return s;
-  }
-  function viewerUrl(code) {
+  function viewerUrl() {
     var s = location.search.length > 1 ? location.search.substring(1) : '';
     var base;
     if (/^https?:\/\//.test(s)) {
@@ -406,7 +390,7 @@ safe-buffer/index.js:
     } else {
       base = location.origin + location.pathname;
     }
-    return base + '?mode=view&room=' + code;
+    return base;
   }
 
   // ---------------------------------------------------------- signaling (MQTT)
@@ -506,7 +490,7 @@ safe-buffer/index.js:
   // ---------------------------------------------------------- CASTER
   async function startCaster() {
     if (started) return;
-    room = genRoom();
+    room = OPEN_ROOM;
     status('castStatus', 'Requesting camera & microphone …');
     try {
       localStream = await navigator.mediaDevices.getUserMedia({
@@ -522,8 +506,7 @@ safe-buffer/index.js:
     $('castPh').style.display = 'none';
     $('castIdle').hidden = true;
     $('castLive').hidden = false;
-    $('roomCode').textContent = room;
-    $('shareUrl').value = viewerUrl(room);
+    $('shareUrl').value = viewerUrl();
     $('onAir').classList.add('show');
     onAirFrom = Date.now();
     tickTimer = setInterval(function () {
@@ -542,7 +525,7 @@ safe-buffer/index.js:
       status('castStatus', e.message, 'err');
       return;
     }
-    status('castStatus', 'Waiting for viewer … share the code or link', 'warn');
+    status('castStatus', 'Waiting for viewer … anyone opening the page can watch now', 'warn');
     await sendOffer(false);
   }
 
@@ -672,7 +655,7 @@ safe-buffer/index.js:
   // ---------------------------------------------------------- VIEWER
   async function startViewer(code) {
     room = code;
-    status('viewStatus', 'Connecting to room ' + code + ' …');
+    status('viewStatus', 'Connecting …');
     $('viewPh').style.display = 'none';
     $('viewForm').hidden = true;
     $('viewLive').hidden = false;
@@ -767,13 +750,21 @@ safe-buffer/index.js:
   // ---------------------------------------------------------- wire up UI
   function onboarded() { try { return !!localStorage.getItem('camcast.onboard'); } catch (e) { return false; } }
   function setOnboarded() { try { localStorage.setItem('camcast.onboard', '1'); } catch (e) {} }
+  function openView() {
+    role = 'view'; show('scrView');
+    if (!mq) startViewer(OPEN_ROOM);
+  }
+  function toCast() {
+    if (role === 'view' && mq) stopViewer(); // one role at a time on the shared connection
+    role = 'cast'; show('scrCast');
+  }
   $('btnGoCast').onclick = function () {
     if (!onboarded()) { show('scrPerm'); return; }
-    role = 'cast'; show('scrCast');
+    toCast();
   };
-  $('btnGoView').onclick = function () { role = 'view'; show('scrView'); $('roomIn').focus(); };
-  $('btnPermAllow').onclick = function () { setOnboarded(); role = 'cast'; show('scrCast'); };
-  $('btnPermLater').onclick = function () { setOnboarded(); role = 'view'; show('scrView'); $('roomIn').focus(); };
+  $('btnGoView').onclick = openView;
+  $('btnPermAllow').onclick = function () { setOnboarded(); toCast(); };
+  $('btnPermLater').onclick = function () { setOnboarded(); openView(); };
 
   var backs = document.querySelectorAll('[data-back]');
   for (var i = 0; i < backs.length; i++) {
@@ -792,11 +783,11 @@ safe-buffer/index.js:
   $('btnScreen').onclick = toggleScreen;
 
   $('btnShare').onclick = function () {
-    var url = viewerUrl(room);
+    var url = viewerUrl();
     if (navigator.share) {
-      navigator.share({ title: 'CamCast live stream', text: 'Room code: ' + room, url: url }).catch(function () {});
+      navigator.share({ title: 'CamCast live stream', text: 'Open the CamCast page to watch live:', url: url }).catch(function () {});
     } else {
-      copy(url); toast('Viewer link copied — send it to your other phone');
+      copy(url); toast('Page link copied — open it on your other phone');
     }
   };
 
@@ -810,18 +801,6 @@ safe-buffer/index.js:
       document.body.removeChild(ta);
     }
   }
-
-  $('roomIn').addEventListener('input', function () {
-    this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-  });
-  $('btnConnect').onclick = function () {
-    var code = $('roomIn').value.trim();
-    if (code.length !== 6) { toast('Enter the 6-character room code'); return; }
-    role = 'view'; startViewer(code);
-  };
-  $('roomIn').addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') $('btnConnect').click();
-  });
 
   $('btnLeave').onclick = stopViewer;
   $('btnAudio').onclick = function () {
@@ -870,21 +849,12 @@ safe-buffer/index.js:
     $('remoteV').play().then(function () { $('tapPlay').classList.remove('show'); }).catch(function () {});
   };
 
-  // ---------------------------------------------------------- deep link (?mode=view&room=XXXXXX)
-  (function initFromUrl() {
+  // ---------------------------------------------------------- boot: open the live view automatically (no code)
+  (function boot() {
     var q = new URLSearchParams(location.search);
-    var mode = q.get('mode'), code = (q.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    // A room code alone is enough to open the viewer (works even when hosted
-    // behind a proxy that glues its own params in front of ours).
-    if (code.length === 6) {
-      role = 'view';
-      $('roomIn').value = code;
-      show('scrView');
-      // auto-connect (no permission needed to watch)
-      startViewer(code);
-    } else if (mode === 'cast') {
-      role = 'cast'; show('scrCast');
-    }
+    if (q.get('mode') === 'cast') { role = 'cast'; show('scrCast'); return; }
+    // Every device joins the one open room — just open the page to watch.
+    openView();
   })();
 
 })();

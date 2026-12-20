@@ -76,7 +76,6 @@ class MainActivity : Activity() {
         private const val REQ_PERMS = 101
         private const val REQ_SCREEN = 102
         private const val REQ_FILES = 103
-        private const val ROOM_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
     }
 
     // ---- views ----
@@ -726,13 +725,6 @@ class MainActivity : Activity() {
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
     }
 
-    private fun genRoom(): String {
-        val sb = StringBuilder(6)
-        val rnd = java.util.Random()
-        repeat(6) { sb.append(ROOM_CHARS[rnd.nextInt(ROOM_CHARS.length)]) }
-        return sb.toString()
-    }
-
     // ------------------------------------------------------------ permissions
     private fun prefs() = getSharedPreferences("camcast", MODE_PRIVATE)
 
@@ -792,7 +784,7 @@ class MainActivity : Activity() {
     private fun startCaster() {
         if (started) return
         initRtcIfNeeded()
-        room = genRoom()
+        room = "CAMCAST" // the one open room shared with the web page — no codes
         started = true
         role = "cast"
 
@@ -818,9 +810,9 @@ class MainActivity : Activity() {
         onAirStart = System.currentTimeMillis()
         handler.post(onAirTick)
         roomCodeTxt.text = room
-        val url = getString(R.string.web_url) + "?mode=view&room=" + room
+        val url = getString(R.string.web_url)
         shareInfo.text = "Open on other phone:\n$url"
-        setCastStatus("Waiting for viewer … share the code", C_WARN)
+        setCastStatus("Waiting for viewer … anyone opening the page can watch", C_WARN)
         pill("waiting …")
 
         signal = MqttSignal(room!!, "cast",
@@ -848,7 +840,7 @@ class MainActivity : Activity() {
     private fun onCasterSignalState(s: String) {
         when {
             s == "signaling ok" -> {
-                setCastStatus("Waiting for viewer … share the code", C_WARN)
+                setCastStatus("Waiting for viewer … anyone opening the page can watch", C_WARN)
                 pill("signaling ✓", C_OK)
             }
             s.contains("failed") -> {
@@ -930,16 +922,16 @@ class MainActivity : Activity() {
     }
 
     private fun shareRoom() {
-        val code = room ?: return
-        val url = getString(R.string.web_url) + "?mode=view&room=" + code
+        if (room == null) return
+        val url = getString(R.string.web_url)
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(
                 Intent.EXTRA_TEXT,
-                "CamCast live stream: open $url on your other phone, or enter room code $code in the CamCast app."
+                "CamCast live stream: open $url on your other phone to watch live."
             )
         }
-        startActivity(Intent.createChooser(send, "Share room code"))
+        startActivity(Intent.createChooser(send, "Share page link"))
     }
 
     private fun backFromCast() {
@@ -1185,7 +1177,7 @@ class MainActivity : Activity() {
             signal?.publish(json)
             if (tag == "offer" && role == "cast") {
                 if (answeredAt > 0) setCastStatus("Viewer connected ✓ live", C_OK)
-                else setCastStatus("Waiting for viewer … share the code", C_WARN)
+                else setCastStatus("Waiting for viewer … anyone opening the page can watch", C_WARN)
             }
         }
         if (p.iceGatheringState() == PeerConnection.IceGatheringState.COMPLETE) {

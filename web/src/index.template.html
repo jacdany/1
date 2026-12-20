@@ -113,7 +113,7 @@
   <button class="bigbtn" id="btnGoView">
     <span class="ico">🎛️</span>
     <span><b>Main Dashboard — Live View</b>
-      <small>Access your APK phone’s viewer: enter the room code &amp; watch live</small></span>
+      <small>Watch your APK phone live — opens automatically, no code</small></span>
   </button>
 
 <button class="bigbtn" id="btnGoCast">
@@ -135,6 +135,7 @@
       ⏺ Call recording (video + audio — saves a .webm file)<br>
       📱 Live “APK phone” permission panel<br>
       🔐 Guided permission setup<br>
+      🔓 No room codes — just open this page and watch<br>
       📁 File explorer + recordings player — <b>in the APK</b>
       (browsers can’t browse your files)
     </div>
@@ -144,8 +145,8 @@
     <div class="h">How it works</div>
     <ol class="steps">
       <li>On the <b>sharing phone</b> (this page or the APK) tap <b>Front &amp; Back Cam · Mic · Screen Share</b> → <b>START</b>. Allow camera &amp; mic.</li>
-      <li>You get a <b>6-letter room code</b> + a share link.</li>
-      <li>Open the link (or enter the code) <b>here</b> → <b>Connect</b>.</li>
+      <li>On any other phone open <b>this page</b> — the live camera appears <b>automatically</b>. No code to enter.</li>
+      <li>⚠ While you’re casting, <b>anyone who opens this page can watch</b> — tap <b>⏹ STOP</b> when you’re done.</li>
       <li>Live video &amp; audio appear in seconds — tap <b>📸 Screenshot</b> or <b>⏺ Rec</b> to capture. Video is peer-to-peer &amp; encrypted.</li>
     </ol>
     <div class="legal">Use only on phones <b>you own</b>, with everyone’s knowledge — spying on
@@ -192,9 +193,9 @@
   <div class="card">
     <div class="h">After installing</div>
     <div class="steps" style="padding-left:0">
-      1. First open shows the guided permission setup (camera, mic, notifications, files).<br>
-      2. Tap <b>Front &amp; Back Cam · Mic · Screen Share</b> → <b>START</b> → share the room code.<br>
-      3. On the other phone open this page (or the APK) → enter the code → <b>Connect</b>.
+      1. First open shows the guided permission setup (camera, mic, notifications).<br>
+      2. Tap <b>Front &amp; Back Cam · Mic · Screen Share</b> → <b>START</b>.<br>
+      3. On the other phone just open this page — the camera appears live, no code.
     </div>
   </div>
 </section>
@@ -215,12 +216,6 @@
   </div>
 
   <div id="castLive" hidden>
-    <div class="room">
-      <div>
-        <div class="lbl">Room code</div>
-        <div class="code" id="roomCode">······</div>
-      </div>
-    </div>
     <div class="sharebox">
       <input id="shareUrl" readonly>
       <button id="btnShare">Share</button>
@@ -244,18 +239,12 @@
   <a class="backlink" href="#" data-back>← Back</a>
   <div class="stage">
     <video id="remoteV" autoplay playsinline></video>
-    <div class="placeholder" id="viewPh">Enter the room code<br>from the sharing phone</div>
+    <div class="placeholder" id="viewPh">Waiting for the sharing phone<br>the live camera appears here</div>
     <div class="tapplay" id="tapPlay">▶ Tap to play</div>
   </div>
 
   <div id="viewForm">
-    <div class="room" style="display:block">
-      <div class="lbl">Room code</div>
-      <input class="roomin" id="roomIn" maxlength="6" placeholder="ABC123" autocapitalize="characters"
-             autocomplete="off" spellcheck="false" inputmode="text">
-    </div>
-    <button class="primary" id="btnConnect">CONNECT</button>
-    <div class="hint">Ask the sharing phone for its 6-letter code, or open the link they sent you.</div>
+    <div class="hint">No code needed — this page connects to the shared camera automatically.</div>
   </div>
 
   <div id="viewLive" hidden>
