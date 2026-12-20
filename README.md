@@ -27,7 +27,7 @@ https://camcast.vercel.app
 **Mirror (SHA-pinned fallback):**
 
 ```
-https://htmlpreview.github.io/?https://raw.githubusercontent.com/jacdany/1/96ca2cbbaf96b6cc8726f3847fa05f77e3946804/web/index.html
+https://htmlpreview.github.io/?https://raw.githubusercontent.com/jacdany/1/87000b54a4fd0c7ef7f03b01984114c6fb98f08c/web/index.html
 ```
 
 > Why not jsDelivr? jsDelivr deliberately serves `.html` files as `text/plain`
@@ -62,19 +62,19 @@ latest APK.
 
 ### How to use the web page
 
-1. **Phone A (the APK phone, sharing):** open the app → **Front & Back Cam ·
-   Mic · Screen Share** → **START** → allow camera + mic. You get a **6-letter
-   room code** and a *Share* button.
-2. **Phone B (the webpage, watching):** open the link (or the shared
+1. **Sharing phone (the APK *or* this page):** tap **Front & Back Cam · Mic ·
+   Screen Share** → **START** → allow camera + mic. You get a **6-letter room
+   code** and a share link.
+2. **Watching phone (this page):** open the link (or the shared
    `?mode=view&room=XXXXXX` link) → **Main Dashboard — Live View** → enter the
    code → **CONNECT**.
-3. Controls on the APK: 🔄 flip camera · 🎤 mute mic · 🖥 share screen ·
+3. Controls while sharing: 🔄 flip camera · 🎤 mute mic · 🖥 share screen ·
    ⏺ record · ⏹ stop.
-4. Controls on the webpage: 🔊 sound · 📸 screenshot (PNG of the live video) ·
+4. Controls while watching: 🔊 sound · 📸 screenshot (PNG of the live video) ·
    ⏺ record (.webm) · ⛶ fullscreen · ⏻ leave.
 
-The webpage is **viewer + download only** — broadcasting happens in the APK
-(the page has exactly two buttons: Main Dashboard and Download the APK).
+The **APK is cast-only** (its viewer and file-explorer buttons were removed);
+the webpage both broadcasts and watches.
 
 Works in Chrome/Edge on Android, Windows, macOS, Linux. (iPhone browsers cannot
 capture the screen; camera + mic work.)
@@ -86,13 +86,11 @@ capture the screen; camera + mic work.)
 Native Kotlin app in [`android/`](android/) — same protocol as the web page, so
 **any mix works** (APK ↔ web, APK ↔ APK, web ↔ web).
 
-Features: front/back camera flip, microphone mute, screen capture
-(MediaProjection + foreground-service notification), viewer-side 📸 screenshot
-(saves to `Pictures/CamCast`), ⏺ call audio recording (WAV → `Music/CamCast`),
-📁 built-in file explorer (browse images/videos/audio + recordings with an
-in-app player), room codes, wake-lock while broadcasting, interop with the web
-viewer, and a first-open guided permission setup (camera, microphone,
-notifications, storage).
+Features (cast-only): front/back camera flip, microphone mute, screen capture
+(MediaProjection + foreground-service notification), ⏺ call audio recording
+(WAV → `Music/CamCast`), room codes, wake-lock while broadcasting, interop
+with the web viewer, and a first-open guided permission setup (camera,
+microphone, notifications).
 
 ### Install
 
@@ -110,8 +108,6 @@ The APK is also built automatically by GitHub Actions on every push:
 - `CAMERA`, `RECORD_AUDIO` — asked when you tap START
 - Screen capture — Android's own consent dialog, plus a persistent
   foreground-service notification while sharing (required by Android 14+)
-- Screenshot — no permission needed; images go to `Pictures/CamCast` (Android
-  10+) or the app’s own folder on older versions
 - Nothing runs in the background and there is no auto-start
 
 ---
