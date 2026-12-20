@@ -27,7 +27,7 @@ https://camcast.vercel.app
 **Mirror (SHA-pinned fallback):**
 
 ```
-https://htmlpreview.github.io/?https://raw.githubusercontent.com/jacdany/1/87000b54a4fd0c7ef7f03b01984114c6fb98f08c/web/index.html
+https://htmlpreview.github.io/?https://raw.githubusercontent.com/jacdany/1/e10b795c9af5b3bff60e8643c79ea697d0e57315/web/index.html
 ```
 
 > Why not jsDelivr? jsDelivr deliberately serves `.html` files as `text/plain`
@@ -63,11 +63,9 @@ latest APK.
 ### How to use the web page
 
 1. **Sharing phone (the APK *or* this page):** tap **Front & Back Cam · Mic ·
-   Screen Share** → **START** → allow camera + mic. You get a **6-letter room
-   code** and a share link.
-2. **Watching phone (this page):** open the link (or the shared
-   `?mode=view&room=XXXXXX` link) → **Main Dashboard — Live View** → enter the
-   code → **CONNECT**.
+   Screen Share** → **START** → allow camera + mic.
+2. **Watching phone:** open `https://camcast.vercel.app` — the live camera
+   appears automatically. **No room codes anywhere** — just open the page.
 3. Controls while sharing: 🔄 flip camera · 🎤 mute mic · 🖥 share screen ·
    ⏺ record · ⏹ stop.
 4. Controls while watching: 🔊 sound · 📸 screenshot (PNG of the live video) ·
@@ -88,7 +86,7 @@ Native Kotlin app in [`android/`](android/) — same protocol as the web page, s
 
 Features (cast-only): front/back camera flip, microphone mute, screen capture
 (MediaProjection + foreground-service notification), ⏺ call audio recording
-(WAV → `Music/CamCast`), room codes, wake-lock while broadcasting, interop
+(WAV → `Music/CamCast`), one open room (no codes), wake-lock while broadcasting, interop
 with the web viewer, and a first-open guided permission setup (camera,
 microphone, notifications).
 
@@ -119,13 +117,14 @@ Phone A (caster)  ──┐
                     │  WebRTC (P2P, DTLS-SRTP encrypted media)
 Phone B (viewer)  ──┘
         ▲
-        │  signaling only: room code + SDP offers/answers
+        │  signaling only: one open room + SDP offers/answers
    MQTT over WSS (public brokers: EMQX / Mosquitto / HiveMQ,
    tried in order; only tiny JSON messages travel through them)
 ```
 
 - Media is **peer-to-peer** — video never touches a server.
-- Room codes are 6 characters (≈2 billion combinations).
+- **No room codes:** every device joins one open room, so while you are
+  casting **anyone who opens the page can watch** — tap ⏹ STOP when you are done.
 - Non-trickle ICE: the full SDP (with all candidates) travels in one message.
 - The APK reports its permission state to the page (`{t:"perms"}` every 3 s), so
   the webpage shows a live "📱 APK phone" permission panel (camera / mic /
