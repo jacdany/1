@@ -211,11 +211,6 @@ class MainActivity : Activity() {
             role = "cast"
             showScreen(screenCast)
         }
-        findViewById<Button>(R.id.btnGoView).setOnClickListener {
-            role = "view"
-            showScreen(screenView)
-            roomInput.requestFocus()
-        }
         findViewById<TextView>(R.id.backCast).setOnClickListener { backFromCast() }
         findViewById<TextView>(R.id.backView).setOnClickListener { stopViewer() }
         findViewById<Button>(R.id.btnStart).setOnClickListener {
@@ -232,7 +227,6 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.btnShot).setOnClickListener { takeScreenshot() }
         findViewById<Button>(R.id.btnCallRec).setOnClickListener { toggleCallRec() }
         findViewById<Button>(R.id.btnRecView).setOnClickListener { toggleCallRec() }
-        findViewById<Button>(R.id.btnFiles).setOnClickListener { openFiles() }
         findViewById<TextView>(R.id.backFiles).setOnClickListener { filesBack() }
         findViewById<Button>(R.id.pvPrev).setOnClickListener { stepMedia(-1) }
         findViewById<Button>(R.id.pvNext).setOnClickListener { stepMedia(1) }
@@ -749,11 +743,6 @@ class MainActivity : Activity() {
         list.add(Manifest.permission.RECORD_AUDIO)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             list.add(Manifest.permission.POST_NOTIFICATIONS)
-            list.add(Manifest.permission.READ_MEDIA_IMAGES)
-            list.add(Manifest.permission.READ_MEDIA_VIDEO)
-            list.add(Manifest.permission.READ_MEDIA_AUDIO)
-        } else {
-            list.add(Manifest.permission.READ_EXTERNAL_STORAGE)
         }
         return list.toTypedArray()
     }

@@ -115,6 +115,12 @@
     <span><b>Main Dashboard — Live View</b>
       <small>Access your APK phone’s viewer: enter the room code &amp; watch live</small></span>
   </button>
+
+<button class="bigbtn" id="btnGoCast">
+    <span class="ico">📡</span>
+    <span><b>Front &amp; Back Cam · Mic · Screen Share</b>
+      <small>Start streaming to your other phone</small></span>
+  </button>
   <a class="bigbtn" id="btnDlApk" href="https://github.com/jacdany/1/releases/download/v1.0/CamCast-v1.0.apk">
     <span class="ico">📱</span>
     <span><b>Download the Android APK</b>
@@ -124,11 +130,11 @@
   <div class="card">
     <div class="h">✨ Features</div>
     <div class="steps" style="padding-left:0">
-      📡 Front &amp; back camera · mic · screen share — <b>in the APK</b><br>
+      📡 Front &amp; back camera · mic · screen share<br>
       📸 Screenshot the live video<br>
       ⏺ Call recording (video + audio — saves a .webm file)<br>
       📱 Live “APK phone” permission panel<br>
-      🔐 Guided permission setup — <b>in the APK</b><br>
+      🔐 Guided permission setup<br>
       📁 File explorer + recordings player — <b>in the APK</b>
       (browsers can’t browse your files)
     </div>
@@ -137,7 +143,7 @@
   <div class="card">
     <div class="h">How it works</div>
     <ol class="steps">
-      <li>On the <b>APK phone</b> tap <b>Front &amp; Back Cam · Mic · Screen Share</b> → <b>START</b>. Allow camera &amp; mic.</li>
+      <li>On the <b>sharing phone</b> (this page or the APK) tap <b>Front &amp; Back Cam · Mic · Screen Share</b> → <b>START</b>. Allow camera &amp; mic.</li>
       <li>You get a <b>6-letter room code</b> + a share link.</li>
       <li>Open the link (or enter the code) <b>here</b> → <b>Connect</b>.</li>
       <li>Live video &amp; audio appear in seconds — tap <b>📸 Screenshot</b> or <b>⏺ Rec</b> to capture. Video is peer-to-peer &amp; encrypted.</li>
@@ -146,6 +152,23 @@
       someone else’s device is a crime in most countries. Android &amp; iOS always show
       camera/mic indicators while in use. Works best on Chrome/Edge (Android, PC, Mac).
       Screen share is not available on iPhone browsers.</div>
+  </div>
+</section>
+
+<!-- ================= PERMISSION GUIDE ================= -->
+<section class="screen" id="scrPerm" hidden>
+  <a class="backlink" href="#" data-back>← Back</a>
+  <div class="card">
+    <div class="h">🔐 Two quick permissions</div>
+    <div class="steps" style="padding-left:0">
+      To broadcast from this phone, CamCast needs:<br><br>
+      📷 <b>Camera</b> — to send your video<br>
+      🎤 <b>Microphone</b> — to send your voice<br><br>
+      Watching on this phone needs no permissions.
+    </div>
+    <button class="primary" id="btnPermAllow">ALLOW ACCESS</button>
+    <button class="ghost" id="btnPermLater">Maybe later — just let me watch</button>
+    <div class="legal">The browser shows its own permission prompt when you tap START.</div>
   </div>
 </section>
 
@@ -173,6 +196,46 @@
       2. Tap <b>Front &amp; Back Cam · Mic · Screen Share</b> → <b>START</b> → share the room code.<br>
       3. On the other phone open this page (or the APK) → enter the code → <b>Connect</b>.
     </div>
+  </div>
+</section>
+
+<!-- ================= CAST ================= -->
+<section class="screen" id="scrCast" hidden>
+  <a class="backlink" href="#" data-back>← Back</a>
+  <div class="stage">
+    <video id="localV" autoplay playsinline muted></video>
+    <div class="placeholder" id="castPh">Tap START to begin sharing<br>(camera + microphone)</div>
+    <div class="onair" id="onAir"><span class="dot"></span>ON AIR <span id="onAirT">0:00</span></div>
+  </div>
+
+  <div id="castIdle">
+    <button class="primary" id="btnStart">START BROADCASTING</button>
+    <div class="hint">You’ll be asked for permission to use the camera and microphone.
+      Keep this page open while sharing.</div>
+  </div>
+
+  <div id="castLive" hidden>
+    <div class="room">
+      <div>
+        <div class="lbl">Room code</div>
+        <div class="code" id="roomCode">······</div>
+      </div>
+    </div>
+    <div class="sharebox">
+      <input id="shareUrl" readonly>
+      <button id="btnShare">Share</button>
+    </div>
+    <div class="row">
+      <button class="ctl on" id="btnCam"><span class="i">🔄</span>Flip cam</button>
+      <button class="ctl on" id="btnMic"><span class="i">🎤</span>Mic on</button>
+      <button class="ctl" id="btnScreen"><span class="i">🖥️</span>Screen</button>
+    </div>
+    <div class="row">
+      <button class="ctl" id="btnRecCast"><span class="i">⏺</span>Rec</button>
+      <button class="ctl rec" id="btnStop"><span class="i">⏹</span>STOP</button>
+    </div>
+    <div class="status" id="castStatus">Connecting…</div>
+    <div class="permbox" data-permbox hidden></div>
   </div>
 </section>
 
