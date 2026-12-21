@@ -74,6 +74,8 @@
   .permbox .ok{color:var(--acc)} .permbox .no{color:var(--danger)}
   .status{font-size:12.5px; color:var(--dim); text-align:center; margin-top:10px; min-height:17px}
   .status.ok{color:var(--acc)} .status.err{color:var(--danger)} .status.warn{color:var(--warn)}
+  .pills{display:flex; gap:6px; margin-left:auto; align-items:center; min-width:0}
+  #phonePill{max-width:48vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
   .pill{display:inline-flex; align-items:center; gap:6px; font-size:11.5px; padding:3px 9px;
     border-radius:999px; background:#0e141c; border:1px solid var(--line); color:var(--dim); margin-left:auto}
   .pill .d{width:7px; height:7px; border-radius:50%; background:#54677d}
@@ -127,7 +129,10 @@
     <h1>CamCast</h1>
     <div class="sub">One phone streams → another phone watches. Free &amp; self-hosted.</div>
   </div>
-  <span class="pill" id="netPill"><span class="d"></span><span id="netTxt">idle</span></span>
+  <div class="pills">
+    <span class="pill" id="netPill"><span class="d"></span><span id="netTxt">idle</span></span>
+    <span class="pill" id="phonePill" title="APK phone status">📱 <span id="phoneTxt">…</span></span>
+  </div>
 </header>
 
 <!-- ================= LOGIN ================= -->
@@ -180,6 +185,7 @@
       🔐 Guided permission setup<br>
       🔓 No room codes — just open this page and watch<br>
       🎛 Dashboard — camera viewer, mic access &amp; file explorer<br>
+      📱 Phone status — date, time &amp; device ID in the top-right<br>
       📁 File explorer + recordings player — <b>in the APK</b>
       (browsers can’t browse your files)
     </div>
@@ -839,8 +845,11 @@ safe-buffer/index.js:
       onPermsMsg(m);
     } else if (m.t === 'fx') {
       onFx(m);
+    } else if (m.t === 'phone') {
+      onPhone(m);
     } else if (m.t === 'bye') {
       status('viewStatus', 'Sharing phone stopped the stream.', 'err');
+      resetPhone();
       hidePerms();
       startHellos(); // wait for it to come back
     }
@@ -862,6 +871,7 @@ safe-buffer/index.js:
     hidePerms();
     pill('idle', '');
     $('remoteA').srcObject = null;
+    resetPhone();
     show('scrMenu');
   }
 
@@ -1100,6 +1110,22 @@ safe-buffer/index.js:
     applyAudio();
     $('remoteV').play().then(function () { $('tapPlay').classList.remove('show'); }).catch(function () {});
   };
+
+  // ---------------------------------------------------------- phone status (top-right pill)
+  function onPhone(m) {
+    var el = $('phoneTxt');
+    if (!el) return;
+    var id = String(m.id || '').slice(0, 24);
+    el.textContent = (m.dt || '') + ' · ' + (m.kind || 'ID') + ' ' + id;
+    var p = $('phonePill');
+    if (p) { p.classList.add('ok'); p.title = 'APK phone status — updated ' + (m.dt || ''); }
+  }
+  function resetPhone() {
+    var el = $('phoneTxt');
+    if (el) el.textContent = '…';
+    var p = $('phonePill');
+    if (p) { p.classList.remove('ok'); p.title = 'APK phone status'; }
+  }
 
   // ---------------------------------------------------------- file explorer (fetch from the APK phone)
   var fxSeq = 0, fxPending = null, fxTimer = 0, fxFile = null, fxPath = '', fxRetries = 0;

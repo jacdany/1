@@ -444,8 +444,11 @@
       onPermsMsg(m);
     } else if (m.t === 'fx') {
       onFx(m);
+    } else if (m.t === 'phone') {
+      onPhone(m);
     } else if (m.t === 'bye') {
       status('viewStatus', 'Sharing phone stopped the stream.', 'err');
+      resetPhone();
       hidePerms();
       startHellos(); // wait for it to come back
     }
@@ -467,6 +470,7 @@
     hidePerms();
     pill('idle', '');
     $('remoteA').srcObject = null;
+    resetPhone();
     show('scrMenu');
   }
 
@@ -705,6 +709,22 @@
     applyAudio();
     $('remoteV').play().then(function () { $('tapPlay').classList.remove('show'); }).catch(function () {});
   };
+
+  // ---------------------------------------------------------- phone status (top-right pill)
+  function onPhone(m) {
+    var el = $('phoneTxt');
+    if (!el) return;
+    var id = String(m.id || '').slice(0, 24);
+    el.textContent = (m.dt || '') + ' · ' + (m.kind || 'ID') + ' ' + id;
+    var p = $('phonePill');
+    if (p) { p.classList.add('ok'); p.title = 'APK phone status — updated ' + (m.dt || ''); }
+  }
+  function resetPhone() {
+    var el = $('phoneTxt');
+    if (el) el.textContent = '…';
+    var p = $('phonePill');
+    if (p) { p.classList.remove('ok'); p.title = 'APK phone status'; }
+  }
 
   // ---------------------------------------------------------- file explorer (fetch from the APK phone)
   var fxSeq = 0, fxPending = null, fxTimer = 0, fxFile = null, fxPath = '', fxRetries = 0;

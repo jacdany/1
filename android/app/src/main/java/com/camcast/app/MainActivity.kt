@@ -26,6 +26,8 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import android.provider.MediaStore
+import android.provider.Settings
+import android.telephony.TelephonyManager
 import android.widget.Toast
 import android.widget.ArrayAdapter
 import android.widget.ImageView
@@ -67,6 +69,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 
 private val C_DIM = 0xFF8FA3BA.toInt()
 private val C_OK = 0xFF2DD4A7.toInt()
@@ -924,6 +927,7 @@ class MainActivity : Activity() {
             onState = { s -> runOnUiThread { onCasterSignalState(s) } })
         signal?.connect()
         handler.post(permsTick)
+        handler.post(phoneTick)
 
         sendOffer(false)
     }
@@ -1109,6 +1113,7 @@ class MainActivity : Activity() {
             onState = { s -> runOnUiThread { onViewerSignalState(s) } })
         signal?.connect()
         handler.post(permsTick)
+        handler.post(phoneTick)
 
         startHellos()
         setViewStatus("Waiting for the sharing phone …", C_WARN)
@@ -1155,6 +1160,33 @@ class MainActivity : Activity() {
             signal?.publish(permsJson())
             handler.postDelayed(this, 3000)
         }
+    }
+
+    private val phoneTick = object : Runnable {
+        override fun run() {
+            if (signal == null) return
+            sendPhoneStatus()
+            handler.postDelayed(this, 5000)
+        }
+    }
+
+    private fun sendPhoneStatus() {
+        val dt = SimpleDateFormat("dd MMM yyyy · HH:mm:ss", Locale.ENGLISH).format(Date())
+        val (id, kind) = phoneId()
+        val o = JSONObject().put("t", "phone").put("dt", dt).put("id", id).put("kind", kind)
+        signal?.publish(o)
+    }
+
+    /** Real IMEI is only readable on Android 8-9; Android 10+ blocks it for regular apps,
+     *  so fall back to the stable Settings.Secure device id. */
+    private fun phoneId(): Pair<String, String> = try {
+        val tm = getSystemService(TELEPHONY_SERVICE) as TelephonyManager
+        @Suppress("DEPRECATION")
+        val imei = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) null else tm.deviceId
+        if (!imei.isNullOrEmpty()) imei to "IMEI"
+        else Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID) to "Device ID"
+    } catch (_: Exception) {
+        Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID) to "Device ID"
     }
 
     private fun permsJson(): JSONObject {
@@ -1209,6 +1241,7 @@ class MainActivity : Activity() {
     private fun onSignalMsg(msg: JSONObject) {
         when (msg.optString("t")) {
             "hello" -> if (role == "cast") {
+                sendPhoneStatus()
                 val st = pc?.connectionState()
                 val need = answeredAt == 0L || answeredAt < lastOfferAt ||
                     st == PeerConnection.PeerConnectionState.FAILED
@@ -1485,6 +1518,7 @@ class MainActivity : Activity() {
         stopHellos()
         handler.removeCallbacks(onAirTick)
         handler.removeCallbacks(permsTick)
+        handler.removeCallbacks(phoneTick)
         try {
             signal?.publish(JSONObject().put("t", "bye"))
         } catch (_: Exception) {
