@@ -404,7 +404,7 @@
         var a = $('remoteA');
         if (a && a.srcObject !== ev.streams[0]) a.srcObject = ev.streams[0];
         $('viewPh').style.display = 'none';
-        if (curScreen === 'scrMic') updateMicStatus();
+        if (curScreen === 'scrMic') startMicMeter();
         var p = v.play();
         if (p && p.catch) p.catch(function () { $('tapPlay').classList.add('show'); });
         applyAudio();
@@ -614,13 +614,17 @@
   }
 
   $('btnLeave').onclick = stopViewer;
-  function toggleSound(btn) {
+  function toggleSound() {
     soundOn = !soundOn;
-    btn.innerHTML = '<span class="i">' + (soundOn ? '🔊' : '🔇') + '</span>' + (soundOn ? 'Sound on' : 'Sound off');
-    btn.classList.toggle('on', soundOn);
+    var btns = [$('btnAudio'), $('btnMicSound')];
+    for (var b = 0; b < btns.length; b++) {
+      if (!btns[b]) continue;
+      btns[b].innerHTML = '<span class="i">' + (soundOn ? '🔊' : '🔇') + '</span>' + (soundOn ? 'Sound on' : 'Sound off');
+      btns[b].classList.toggle('on', soundOn);
+    }
     applyAudio();
   }
-  $('btnAudio').onclick = function () { toggleSound(this); };
+  $('btnAudio').onclick = function () { toggleSound(); };
 
   // ---------------------------------------------------------- mic access screen
   var micCtx = null, micSrc = null, micStream = null, micAnalyser = null, micRaf = 0;
@@ -659,7 +663,7 @@
   function stopMicMeter() {
     if (micRaf) { cancelAnimationFrame(micRaf); micRaf = 0; }
   }
-  $('btnMicSound').onclick = function () { toggleSound(this); };
+  $('btnMicSound').onclick = function () { toggleSound(); };
   $('btnMicLeave').onclick = function () { stopViewer(); };
   $('btnShot').onclick = function () {
     var v = $('remoteV');
