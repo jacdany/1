@@ -32,7 +32,11 @@ import android.widget.ImageView
 import android.widget.MediaController
 import android.widget.ListView
 import android.widget.VideoView
+import android.util.Base64
+import android.webkit.MimeTypeMap
+import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.Executors
 import org.webrtc.AudioSource
 import org.webrtc.AudioTrackSink
 import org.webrtc.AudioTrack
@@ -76,6 +80,7 @@ class MainActivity : Activity() {
         private const val REQ_PERMS = 101
         private const val REQ_SCREEN = 102
         private const val REQ_FILES = 103
+        private const val FX_CHUNK = 65536
     }
 
     // ---- views ----
@@ -140,6 +145,11 @@ class MainActivity : Activity() {
     private var pvIdx = -1
     private var pvPlayer: MediaPlayer? = null
     private var curDir: File? = null
+    // ---- web file-explorer fetch (t:"fx") ----
+    @Volatile private var pendingFxList: JSONObject? = null
+    private val fxExec = Executors.newSingleThreadExecutor()
+    private var fxBufPath: String? = null
+    private var fxBuf: ByteArray? = null
     private var curPreview: File? = null
     private var currentCamName: String? = null
     private var isFront = true
@@ -773,11 +783,105 @@ class MainActivity : Activity() {
                 else toast("Camera and microphone permission are required to share")
             }
             REQ_FILES -> {
-                if (hasFilePerms()) curDir?.let { listDir(it) }
+                val pending = pendingFxList
+                pendingFxList = null
+                if (pending != null) {
+                    if (hasFilePerms()) {
+                        val pid = pending.optInt("id", -1)
+                        val ppath = pending.optString("p")
+                        fxExec.execute { fxList(ppath, pid) }
+                    } else fxErr(pending.optInt("id", -1), "storage permission denied on the phone")
+                } else if (hasFilePerms()) curDir?.let { listDir(it) }
                 else toast("Storage permission is needed to browse files")
             }
         }
         reportPerms()
+    }
+
+    // ---- web file explorer: list / get / chunk (t:"fx") ----
+    private fun fxReply(o: JSONObject) {
+        signal?.publish(o)
+    }
+
+    private fun fxErr(id: Int, m: String) {
+        fxReply(JSONObject().put("t", "fx").put("k", "err").put("id", id).put("m", m))
+    }
+
+    private fun fxRoot(): File = Environment.getExternalStorageDirectory()
+
+    private fun fxSafe(path: String): File? = try {
+        val root = fxRoot().canonicalFile
+        val f = if (path.isEmpty()) root else File(path).canonicalFile
+        if (f.path == root.path || f.path.startsWith(root.path + "/")) f else null
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun handleFx(msg: JSONObject) {
+        val id = msg.optInt("id", -1)
+        when (msg.optString("k")) {
+            "list" -> {
+                if (!hasFilePerms()) {
+                    pendingFxList = msg
+                    runOnUiThread { requestPermissions(filePerms(), REQ_FILES) }
+                    return
+                }
+                fxList(msg.optString("p"), id)
+            }
+            "get" -> fxGet(msg.optString("p"), id)
+            "chunk" -> fxChunk(msg.optString("p"), msg.optInt("i", -1), id)
+            "cancel" -> {
+                fxBuf = null
+                fxBufPath = null
+            }
+        }
+    }
+
+    private fun fxList(path: String, id: Int) {
+        val dir = fxSafe(path) ?: return fxErr(id, "invalid path")
+        val kids = dir.listFiles() ?: return fxErr(id, "cannot read this folder")
+        val rootPath = fxRoot().canonicalFile.path
+        val outP = if (dir.canonicalFile.path == rootPath) "" else dir.path
+        val arr = JSONArray()
+        val dirs = kids.filter { it.isDirectory }.sortedBy { it.name.lowercase() }.take(400)
+        val meds = kids.filter { !it.isDirectory && isMediaFile(it) }.sortedBy { it.name.lowercase() }.take(400)
+        for (d in dirs) arr.put(JSONObject().put("n", d.name).put("d", 1).put("p", d.path))
+        for (f in meds) arr.put(JSONObject().put("n", f.name).put("d", 0).put("p", f.path).put("s", f.length()))
+        fxReply(
+            JSONObject().put("t", "fx").put("k", "list").put("id", id)
+                .put("p", outP).put("e", arr)
+        )
+    }
+
+    private fun fxGet(path: String, id: Int) {
+        val f = fxSafe(path) ?: return fxErr(id, "invalid path")
+        if (f.isDirectory || !isMediaFile(f)) return fxErr(id, "not a media file")
+        val size = f.length()
+        if (size <= 0 || size > 15L * 1024 * 1024) return fxErr(id, "file too large (max 15 MB)")
+        val bytes = runCatching { f.readBytes() }.getOrNull() ?: return fxErr(id, "cannot read file")
+        fxBufPath = f.path
+        fxBuf = bytes
+        val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase())
+            ?: "application/octet-stream"
+        val chunks = ((size + FX_CHUNK - 1) / FX_CHUNK).toInt()
+        fxReply(
+            JSONObject().put("t", "fx").put("k", "meta").put("id", id)
+                .put("p", path).put("s", size).put("m", mime).put("c", chunks)
+        )
+    }
+
+    private fun fxChunk(path: String, i: Int, id: Int) {
+        val bytes = fxBuf ?: return fxErr(id, "no file loaded")
+        if (path != fxBufPath) return fxErr(id, "file changed")
+        if (i < 0) return fxErr(id, "bad index")
+        val start = i.toLong() * FX_CHUNK
+        if (start >= bytes.size) return fxErr(id, "past end")
+        val end = minOf(start + FX_CHUNK, bytes.size.toLong()).toInt()
+        val b64 = Base64.encodeToString(bytes.copyOfRange(start.toInt(), end), Base64.NO_WRAP)
+        fxReply(
+            JSONObject().put("t", "fx").put("k", "data").put("id", id)
+                .put("i", i).put("b", b64)
+        )
     }
 
     // ------------------------------------------------------------ caster
@@ -945,6 +1049,8 @@ class MainActivity : Activity() {
 
     private fun stopCaster() {
         if (recording) stopCallRec()
+        fxBuf = null
+        fxBufPath = null
         handler.removeCallbacksAndMessages(null)
         try {
             signal?.publish(JSONObject().put("t", "bye"))
@@ -1125,6 +1231,7 @@ class MainActivity : Activity() {
                     startHellos()
                 }
             }
+            "fx" -> if (role == "cast") fxExec.execute { handleFx(msg) }
         }
     }
 

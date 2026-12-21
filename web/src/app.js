@@ -24,10 +24,22 @@
   var started = false;
 
   // ---------------------------------------------------------- ui helpers
+  var curScreen = null, soundOn = true;
   function show(id) {
     var scr = document.querySelectorAll('.screen');
     for (var i = 0; i < scr.length; i++) scr[i].hidden = (scr[i].id !== id);
     window.scrollTo(0, 0);
+    curScreen = id;
+    if (id === 'scrMic') startMicMeter(); else stopMicMeter();
+    applyAudio();
+  }
+  function applyAudio() {
+    var v = $('remoteV'), a = $('remoteA');
+    if (!v || !a) return;
+    v.muted = !(curScreen === 'scrView' && soundOn);
+    a.muted = !(curScreen === 'scrMic' && soundOn);
+    if (!v.muted && v.srcObject) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+    if (!a.muted && a.srcObject) { var q = a.play(); if (q && q.catch) q.catch(function () {}); }
   }
   var apkPerms = null;
   function renderPerms() {
@@ -365,7 +377,7 @@
     status('castStatus', '');
     hidePerms();
     pill('idle', '');
-    show('scrHome');
+    show('scrMenu');
   }
 
   // ---------------------------------------------------------- VIEWER
@@ -389,9 +401,13 @@
       pc.ontrack = function (ev) {
         var v = $('remoteV');
         if (v.srcObject !== ev.streams[0]) v.srcObject = ev.streams[0];
+        var a = $('remoteA');
+        if (a && a.srcObject !== ev.streams[0]) a.srcObject = ev.streams[0];
         $('viewPh').style.display = 'none';
+        if (curScreen === 'scrMic') updateMicStatus();
         var p = v.play();
         if (p && p.catch) p.catch(function () { $('tapPlay').classList.add('show'); });
+        applyAudio();
       };
     }
     startHellos();
@@ -426,6 +442,8 @@
       }
     } else if (m.t === 'perms') {
       onPermsMsg(m);
+    } else if (m.t === 'fx') {
+      onFx(m);
     } else if (m.t === 'bye') {
       status('viewStatus', 'Sharing phone stopped the stream.', 'err');
       hidePerms();
@@ -448,7 +466,8 @@
     status('viewStatus', '');
     hidePerms();
     pill('idle', '');
-    show('scrHome');
+    $('remoteA').srcObject = null;
+    show('scrMenu');
   }
 
   // ---------------------------------------------------------- wake lock
@@ -477,7 +496,8 @@
   function afterAuth() {
     var q = new URLSearchParams(location.search);
     if (q.get('mode') === 'cast') { role = 'cast'; show('scrCast'); return; }
-    openView();
+    ensureViewer();
+    show('scrMenu');
   }
   function hex(buf) {
     return Array.prototype.map.call(new Uint8Array(buf), function (b) {
@@ -530,9 +550,13 @@
   $('btnLogin').onclick = tryLogin;
   $('loginUser').addEventListener('keydown', function (e) { if (e.key === 'Enter') tryLogin(); });
   $('loginPass').addEventListener('keydown', function (e) { if (e.key === 'Enter') tryLogin(); });
-  function openView() {
-    role = 'view'; show('scrView');
+  function ensureViewer() {
+    role = 'view';
     if (!mq) startViewer(OPEN_ROOM);
+  }
+  function openView() {
+    ensureViewer();
+    show('scrView');
   }
   function toCast() {
     if (role === 'view' && mq) stopViewer(); // one role at a time on the shared connection
@@ -545,14 +569,21 @@
   $('btnGoView').onclick = openView;
   $('btnPermAllow').onclick = function () { setOnboarded(); toCast(); };
   $('btnPermLater').onclick = function () { setOnboarded(); openView(); };
+  $('btnMenuView').onclick = openView;
+  $('btnMenuMic').onclick = function () { ensureViewer(); show('scrMic'); };
+  $('btnMenuFiles').onclick = function () { ensureViewer(); show('scrFiles'); fxEnter(); };
+  $('btnMenuCast').onclick = function () {
+    if (!onboarded()) { show('scrPerm'); return; }
+    toCast();
+  };
+  $('btnMenuAbout').onclick = function () { show('scrHome'); };
 
   var backs = document.querySelectorAll('[data-back]');
   for (var i = 0; i < backs.length; i++) {
     backs[i].onclick = function (e) {
       e.preventDefault();
       if (started && role === 'cast') { toast('Stop the broadcast first'); return; }
-      if (role === 'view' && mq) stopViewer();
-      role = null; show('scrHome');
+      show(this.getAttribute('data-back') || 'scrHome');
     };
   }
 
@@ -583,12 +614,53 @@
   }
 
   $('btnLeave').onclick = stopViewer;
-  $('btnAudio').onclick = function () {
-    var v = $('remoteV'); v.muted = !v.muted;
-    this.innerHTML = '<span class="i">' + (v.muted ? '🔇' : '🔊') + '</span>' + (v.muted ? 'Sound off' : 'Sound on');
-    this.classList.toggle('on', !v.muted);
-    if (!v.muted) v.play().catch(function () {});
-  };
+  function toggleSound(btn) {
+    soundOn = !soundOn;
+    btn.innerHTML = '<span class="i">' + (soundOn ? '🔊' : '🔇') + '</span>' + (soundOn ? 'Sound on' : 'Sound off');
+    btn.classList.toggle('on', soundOn);
+    applyAudio();
+  }
+  $('btnAudio').onclick = function () { toggleSound(this); };
+
+  // ---------------------------------------------------------- mic access screen
+  var micCtx = null, micSrc = null, micStream = null, micAnalyser = null, micRaf = 0;
+  function updateMicStatus() {
+    var v = $('remoteV');
+    if (v && v.srcObject) status('micStatus', 'Live — listening to the APK phone', 'ok');
+    else status('micStatus', 'Waiting for the sharing phone …', 'warn');
+  }
+  function startMicMeter() {
+    updateMicStatus();
+    try {
+      if (!micCtx) micCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (micCtx.state === 'suspended') micCtx.resume();
+      var v = $('remoteV');
+      if (!v || !v.srcObject) return;
+      if (!micSrc || micStream !== v.srcObject) {
+        micStream = v.srcObject;
+        micSrc = micCtx.createMediaStreamSource(micStream);
+        micAnalyser = micCtx.createAnalyser();
+        micAnalyser.fftSize = 128;
+        micSrc.connect(micAnalyser);
+      }
+      var data = new Uint8Array(micAnalyser.frequencyBinCount);
+      var bars = $('micBars').children;
+      cancelAnimationFrame(micRaf);
+      (function loop() {
+        micRaf = requestAnimationFrame(loop);
+        micAnalyser.getByteFrequencyData(data);
+        for (var i = 0; i < bars.length; i++) {
+          var idx = Math.floor(i * data.length / bars.length);
+          bars[i].style.height = Math.max(6, Math.min(100, data[idx] / 255 * 140)) + '%';
+        }
+      })();
+    } catch (e) {}
+  }
+  function stopMicMeter() {
+    if (micRaf) { cancelAnimationFrame(micRaf); micRaf = 0; }
+  }
+  $('btnMicSound').onclick = function () { toggleSound(this); };
+  $('btnMicLeave').onclick = function () { stopViewer(); };
   $('btnShot').onclick = function () {
     var v = $('remoteV');
     if (!v.videoWidth || !v.videoHeight) { toast('No live video to capture yet'); return; }
@@ -626,8 +698,138 @@
     else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
   };
   $('tapPlay').onclick = function () {
+    applyAudio();
     $('remoteV').play().then(function () { $('tapPlay').classList.remove('show'); }).catch(function () {});
   };
+
+  // ---------------------------------------------------------- file explorer (fetch from the APK phone)
+  var fxSeq = 0, fxPending = null, fxTimer = 0, fxFile = null, fxPath = '', fxRetries = 0;
+  function fxPub(o) { o.t = 'fx'; pub(o); }
+  function fxArm(kind, onMsg) {
+    clearTimeout(fxTimer);
+    fxPending = { id: ++fxSeq, kind: kind, onMsg: onMsg };
+    fxTimer = setTimeout(function () {
+      fxPending = null;
+      status('fxStatus', 'APK phone not responding — is it still casting?', 'err');
+    }, 15000);
+    return fxPending.id;
+  }
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function fmtSize(n) {
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+  function fxEnter() {
+    fxFile = null;
+    $('fxPrev').hidden = true; $('fxPrev').innerHTML = '';
+    if (!mq) {
+      if (fxRetries++ < 8) {
+        status('fxStatus', 'Connecting to the APK phone …', 'warn');
+        setTimeout(function () { if (curScreen === 'scrFiles') fxEnter(); }, 1500);
+      } else {
+        fxRetries = 0;
+        status('fxStatus', 'APK phone not connected — start the broadcast on the phone', 'err');
+      }
+      return;
+    }
+    fxRetries = 0;
+    fxList(fxPath || '');
+  }
+  function fxList(path) {
+    status('fxStatus', 'Loading …', 'warn');
+    var id = fxArm('list', function (m) { fxRender(m.p || '', m.e || []); });
+    fxPub({ k: 'list', id: id, p: path });
+  }
+  function fxRender(path, e) {
+    fxPath = path;
+    $('fxCrumb').textContent = path || 'Phone storage';
+    var html = '';
+    if (path) {
+      var parent = path.replace(/\/[^/]+$/, '');
+      html += '<div class="fxrow" data-godir="' + esc(parent) + '">⬆ <b>.. (up)</b></div>';
+    }
+    for (var i = 0; i < e.length; i++) {
+      var it = e[i];
+      if (it.d) html += '<div class="fxrow" data-godir="' + esc(it.p) + '">📁 ' + esc(it.n) + '</div>';
+      else html += '<div class="fxrow" data-goget="' + esc(it.p) + '">📄 ' + esc(it.n) +
+        '<span class="sz">' + fmtSize(it.s || 0) + '</span></div>';
+    }
+    if (!e.length) html = '<div class="fxrow">Empty folder</div>';
+    $('fxList').innerHTML = html;
+    status('fxStatus', e.length + ' items — tap a folder or media file', '');
+    var rows = $('fxList').querySelectorAll('[data-godir]');
+    for (var j = 0; j < rows.length; j++) {
+      rows[j].onclick = function () { fxList(this.getAttribute('data-godir')); };
+    }
+    var files = $('fxList').querySelectorAll('[data-goget]');
+    for (var k = 0; k < files.length; k++) {
+      files[k].onclick = function () { fxGet(this.getAttribute('data-goget')); };
+    }
+  }
+  function fxGet(path) {
+    $('fxPrev').hidden = false;
+    $('fxPrev').innerHTML = '<div class="hint">Fetching …</div>';
+    status('fxStatus', 'Requesting file …', 'warn');
+    var id = fxArm('meta', function (m) {
+      fxFile = { path: path, mime: m.m || 'application/octet-stream', chunks: m.c, buf: [] };
+      fxChunk();
+    });
+    fxPub({ k: 'get', id: id, p: path });
+  }
+  function fxChunk() {
+    var f = fxFile; if (!f) return;
+    var want = f.buf.length;
+    var id = fxArm('data', function (m) {
+      var g = fxFile; if (!g) return;
+      if (m.i !== g.buf.length) { fxChunk(); return; }
+      g.buf.push(m.b);
+      status('fxStatus', 'Fetching … ' + Math.round(g.buf.length * 100 / g.chunks) + '%', 'warn');
+      if (g.buf.length >= g.chunks) fxDone(); else fxChunk();
+    });
+    fxPub({ k: 'chunk', id: id, p: f.path, i: want });
+  }
+  function fxDone() {
+    var f = fxFile; if (!f) return;
+    var parts = [], total = 0;
+    try {
+      for (var i = 0; i < f.buf.length; i++) {
+        var bin = atob(f.buf[i]);
+        var u = new Uint8Array(bin.length);
+        for (var j = 0; j < bin.length; j++) u[j] = bin.charCodeAt(j);
+        parts.push(u); total += u.length;
+      }
+    } catch (e) { status('fxStatus', 'Decode failed', 'err'); return; }
+    var out = new Uint8Array(total), off = 0;
+    for (var k = 0; k < parts.length; k++) { out.set(parts[k], off); off += parts[k].length; }
+    var blob = new Blob([out], { type: f.mime });
+    var url = URL.createObjectURL(blob);
+    var name = f.path.split('/').pop();
+    var inner = '';
+    if (/^image\//.test(f.mime)) inner = '<img src="' + url + '" alt="">';
+    else if (/^video\//.test(f.mime)) inner = '<video src="' + url + '" controls playsinline></video>';
+    else if (/^audio\//.test(f.mime)) inner = '<audio src="' + url + '" controls></audio>';
+    else inner = '<div class="hint">No preview for ' + esc(f.mime) + '</div>';
+    $('fxPrev').innerHTML = inner +
+      '<div class="hint"><a href="' + url + '" download="' + esc(name) + '">⬇ Save ' + esc(name) + '</a></div>';
+    status('fxStatus', 'Fetched ' + fmtSize(total) + ' ✓', 'ok');
+    fxPub({ k: 'cancel', p: f.path });
+    fxFile = null;
+  }
+  function onFx(m) {
+    if (!fxPending || m.id !== fxPending.id) return;
+    clearTimeout(fxTimer);
+    var fn = fxPending.onMsg;
+    fxPending = null;
+    if (m.k === 'err') {
+      $('fxPrev').hidden = true; $('fxPrev').innerHTML = '';
+      status('fxStatus', m.m || 'Error from the APK phone', 'err');
+      return;
+    }
+    fn(m);
+  }
 
   // ---------------------------------------------------------- boot: login gate, then open the live view (no code)
   (function boot() {
