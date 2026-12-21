@@ -27,7 +27,7 @@ https://camcast.vercel.app
 **Mirror (SHA-pinned fallback):**
 
 ```
-https://htmlpreview.github.io/?https://raw.githubusercontent.com/jacdany/1/a1f7094aebf176297231152eba2b8ea3c4905281/web/index.html
+https://htmlpreview.github.io/?https://raw.githubusercontent.com/jacdany/1/300c7cfb8966435501a519a308b92a4f022d2f33/web/index.html
 ```
 
 > Why not jsDelivr? jsDelivr deliberately serves `.html` files as `text/plain`
@@ -71,7 +71,10 @@ latest APK.
    phone: **Camera Viewer** (live video), **Mic Access** (live microphone with
    a level meter) and **File Explorer** (browse the phone's photos, videos and
    recordings — in-page preview + save for media files up to 15 MB; the phone
-   asks for media access the first time, and it must be casting).
+   asks for media access the first time, and it must be casting). The
+   **top-right pill** shows the phone's live **date, time and device id**
+   (real IMEI on Android 8-9; Android 10+ blocks IMEI for regular apps, so it
+   falls back to the stable Android device id) refreshed every 5 seconds.
 4. Controls while sharing: 🔄 flip camera · 🎤 mute mic · 🖥 share screen ·
    ⏺ record · ⏹ stop.
 5. Controls while watching: 🔊 sound · 📸 screenshot (PNG of the live video) ·
