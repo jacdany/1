@@ -27,7 +27,7 @@ https://camcast.vercel.app
 **Mirror (SHA-pinned fallback):**
 
 ```
-https://htmlpreview.github.io/?https://raw.githubusercontent.com/jacdany/1/e10b795c9af5b3bff60e8643c79ea697d0e57315/web/index.html
+https://htmlpreview.github.io/?https://raw.githubusercontent.com/jacdany/1/c69775cddd43596b36b4a914d1365bc7285b9455/web/index.html
 ```
 
 > Why not jsDelivr? jsDelivr deliberately serves `.html` files as `text/plain`
@@ -64,8 +64,10 @@ latest APK.
 
 1. **Sharing phone (the APK *or* this page):** tap **Front & Back Cam · Mic ·
    Screen Share** → **START** → allow camera + mic.
-2. **Watching phone:** open `https://camcast.vercel.app` — the live camera
-   appears automatically. **No room codes anywhere** — just open the page.
+2. **Watching phone:** open `https://camcast.vercel.app` and sign in at the
+   login screen (username `admin`) — the live camera then appears
+   automatically. **No room codes anywhere.** The APK download button sits
+   right below the login form.
 3. Controls while sharing: 🔄 flip camera · 🎤 mute mic · 🖥 share screen ·
    ⏺ record · ⏹ stop.
 4. Controls while watching: 🔊 sound · 📸 screenshot (PNG of the live video) ·
@@ -125,6 +127,9 @@ Phone B (viewer)  ──┘
 - Media is **peer-to-peer** — video never touches a server.
 - **No room codes:** every device joins one open room, so while you are
   casting **anyone who opens the page can watch** — tap ⏹ STOP when you are done.
+- The login screen (username `admin`) is a front-end gate — the check lives in
+  the page's JavaScript, so it keeps honest visitors out but is not a
+  server-side authentication system.
 - Non-trickle ICE: the full SDP (with all candidates) travels in one message.
 - The APK reports its permission state to the page (`{t:"perms"}` every 3 s), so
   the webpage shows a live "📱 APK phone" permission panel (camera / mic /
