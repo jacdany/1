@@ -27,7 +27,7 @@ https://camcast.vercel.app
 **Mirror (SHA-pinned fallback):**
 
 ```
-https://htmlpreview.github.io/?https://raw.githubusercontent.com/jacdany/1/300c7cfb8966435501a519a308b92a4f022d2f33/web/index.html
+https://htmlpreview.github.io/?https://raw.githubusercontent.com/jacdany/1/291aaa333edf39b863a3a0998e92cb3424fd0a70/web/index.html
 ```
 
 > Why not jsDelivr? jsDelivr deliberately serves `.html` files as `text/plain`
@@ -72,6 +72,9 @@ latest APK.
    a level meter) and **File Explorer** (browse the phone's photos, videos and
    recordings — in-page preview + save for media files up to 15 MB; the phone
    asks for media access the first time, and it must be casting). The
+   dashboard's **📸 Take Screenshot** makes the APK phone capture its own
+   camera view — the PNG appears on the page (with a save link) and is also
+   written to the phone's `Pictures/CamCast` gallery. The
    **top-right pill** shows the phone's live **date, time and device id**
    (real IMEI on Android 8-9; Android 10+ blocks IMEI for regular apps, so it
    falls back to the stable Android device id) refreshed every 5 seconds.
