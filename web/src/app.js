@@ -466,6 +466,30 @@
   // ---------------------------------------------------------- wire up UI
   function onboarded() { try { return !!localStorage.getItem('camcast.onboard'); } catch (e) { return false; } }
   function setOnboarded() { try { localStorage.setItem('camcast.onboard', '1'); } catch (e) {} }
+
+  // ---------------------------------------------------------- login gate
+  var AUTH_USER = 'admin', AUTH_PASS = 'Eepssp*@&564';
+  function authed() { try { return sessionStorage.getItem('camcast.auth') === '1'; } catch (e) { return false; } }
+  function afterAuth() {
+    var q = new URLSearchParams(location.search);
+    if (q.get('mode') === 'cast') { role = 'cast'; show('scrCast'); return; }
+    openView();
+  }
+  function tryLogin() {
+    var u = $('loginUser').value.trim(), p = $('loginPass').value;
+    if (u === AUTH_USER && p === AUTH_PASS) {
+      try { sessionStorage.setItem('camcast.auth', '1'); } catch (e) {}
+      $('loginErr').hidden = true;
+      afterAuth();
+    } else {
+      $('loginErr').hidden = false;
+      $('loginPass').value = '';
+      $('loginPass').focus();
+    }
+  }
+  $('btnLogin').onclick = tryLogin;
+  $('loginUser').addEventListener('keydown', function (e) { if (e.key === 'Enter') tryLogin(); });
+  $('loginPass').addEventListener('keydown', function (e) { if (e.key === 'Enter') tryLogin(); });
   function openView() {
     role = 'view'; show('scrView');
     if (!mq) startViewer(OPEN_ROOM);
@@ -565,12 +589,10 @@
     $('remoteV').play().then(function () { $('tapPlay').classList.remove('show'); }).catch(function () {});
   };
 
-  // ---------------------------------------------------------- boot: open the live view automatically (no code)
+  // ---------------------------------------------------------- boot: login gate, then open the live view (no code)
   (function boot() {
-    var q = new URLSearchParams(location.search);
-    if (q.get('mode') === 'cast') { role = 'cast'; show('scrCast'); return; }
-    // Every device joins the one open room — just open the page to watch.
-    openView();
+    if (!authed()) { show('scrLogin'); return; }
+    afterAuth();
   })();
 
 })();
