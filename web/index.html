@@ -776,24 +776,64 @@ safe-buffer/index.js:
   function setOnboarded() { try { localStorage.setItem('camcast.onboard', '1'); } catch (e) {} }
 
   // ---------------------------------------------------------- login gate
-  var AUTH_USER = 'admin', AUTH_PASS = 'Eepssp*@&564';
+  // Credentials exist in source only as a salted PBKDF2-SHA256 hash —
+  // nothing recoverable (no username, no password) is shipped in the page.
+  var AUTH_SALT = 'ef73e77677b2a2a553cf4efa102f681b';
+  var AUTH_ITERS = 600000;
+  var AUTH_HASH = '57e79df3445553c0161c396df94317a3e7909bc9e508b15652e54814f0e818c2';
   function authed() { try { return sessionStorage.getItem('camcast.auth') === '1'; } catch (e) { return false; } }
   function afterAuth() {
     var q = new URLSearchParams(location.search);
     if (q.get('mode') === 'cast') { role = 'cast'; show('scrCast'); return; }
     openView();
   }
-  function tryLogin() {
-    var u = $('loginUser').value.trim(), p = $('loginPass').value;
-    if (u === AUTH_USER && p === AUTH_PASS) {
-      try { sessionStorage.setItem('camcast.auth', '1'); } catch (e) {}
-      $('loginErr').hidden = true;
-      afterAuth();
-    } else {
+  function hex(buf) {
+    return Array.prototype.map.call(new Uint8Array(buf), function (b) {
+      return ('0' + b.toString(16)).slice(-2);
+    }).join('');
+  }
+  async function deriveHash(user, pass) {
+    var enc = new TextEncoder();
+    var base = await crypto.subtle.importKey('raw', enc.encode(user + '\n' + pass), 'PBKDF2', false, ['deriveBits']);
+    var salt = new Uint8Array(AUTH_SALT.match(/.{2}/g).map(function (h) { return parseInt(h, 16); }));
+    var bits = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', hash: 'SHA-256', salt: salt, iterations: AUTH_ITERS }, base, 256);
+    return hex(bits);
+  }
+  var loginBusy = false;
+  async function tryLogin() {
+    if (loginBusy) return;
+    if (!window.crypto || !crypto.subtle) {
+      $('loginErr').textContent = 'Secure connection (HTTPS) required.';
       $('loginErr').hidden = false;
-      $('loginPass').value = '';
-      $('loginPass').focus();
+      return;
     }
+    var u = $('loginUser').value.trim(), p = $('loginPass').value;
+    if (!u || !p) {
+      $('loginErr').textContent = 'Wrong username or password — try again.';
+      $('loginErr').hidden = false;
+      return;
+    }
+    loginBusy = true;
+    var btn = $('btnLogin'), label = btn.textContent;
+    btn.textContent = 'Checking…';
+    try {
+      var h = await deriveHash(u, p);
+      if (h === AUTH_HASH) {
+        try { sessionStorage.setItem('camcast.auth', '1'); } catch (e) {}
+        $('loginErr').hidden = true;
+        btn.textContent = label;
+        loginBusy = false;
+        afterAuth();
+        return;
+      }
+    } catch (e) {}
+    btn.textContent = label;
+    loginBusy = false;
+    $('loginErr').textContent = 'Wrong username or password — try again.';
+    $('loginErr').hidden = false;
+    $('loginPass').value = '';
+    $('loginPass').focus();
   }
   $('btnLogin').onclick = tryLogin;
   $('loginUser').addEventListener('keydown', function (e) { if (e.key === 'Enter') tryLogin(); });
