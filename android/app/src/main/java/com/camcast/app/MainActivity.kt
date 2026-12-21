@@ -831,7 +831,8 @@ class MainActivity : Activity() {
                 }
                 fxList(msg.optString("p"), id)
             }
-            "get" -> fxGet(msg.optString("p"), id)
+            "get" -> if (msg.optString("p") == "__shot__") fxShot(id)
+            else fxGet(msg.optString("p"), id)
             "chunk" -> fxChunk(msg.optString("p"), msg.optInt("i", -1), id)
             "cancel" -> {
                 fxBuf = null
@@ -885,6 +886,40 @@ class MainActivity : Activity() {
             JSONObject().put("t", "fx").put("k", "data").put("id", id)
                 .put("i", i).put("b", b64)
         )
+    }
+
+    /** Web dashboard "Take Screenshot": capture the local camera preview,
+     *  save it to the phone gallery, and serve the PNG over the fx pipeline. */
+    private fun fxShot(id: Int) {
+        runOnUiThread {
+            val w = localRender.width
+            val h = localRender.height
+            if (w == 0 || h == 0) {
+                fxErr(id, "no camera preview to capture yet")
+                return@runOnUiThread
+            }
+            runCatching {
+                val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                PixelCopy.request(localRender, bmp, { result ->
+                    if (result == PixelCopy.SUCCESS) {
+                        saveShot(bmp)
+                        val out = java.io.ByteArrayOutputStream()
+                        bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+                        val bytes = out.toByteArray()
+                        fxBufPath = "__shot__"
+                        fxBuf = bytes
+                        val chunks = ((bytes.size + FX_CHUNK - 1) / FX_CHUNK).toInt()
+                        fxExec.execute {
+                            fxReply(
+                                JSONObject().put("t", "fx").put("k", "meta").put("id", id)
+                                    .put("p", "__shot__").put("s", bytes.size.toLong())
+                                    .put("m", "image/png").put("c", chunks)
+                            )
+                        }
+                    } else fxErr(id, "capture failed")
+                }, Handler(Looper.getMainLooper()))
+            }.onFailure { fxErr(id, "capture failed") }
+        }
     }
 
     // ------------------------------------------------------------ caster

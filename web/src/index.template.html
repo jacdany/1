@@ -186,6 +186,7 @@
       🔓 No room codes — just open this page and watch<br>
       🎛 Dashboard — camera viewer, mic access &amp; file explorer<br>
       📱 Phone status — date, time &amp; device ID in the top-right<br>
+      📸 One-tap screenshot — captured on the APK phone<br>
       📁 File explorer + recordings player — <b>in the APK</b>
       (browsers can’t browse your files)
     </div>
@@ -303,12 +304,14 @@
         <span class="ico">📁</span>
         <span><b>File Explorer</b><small>Browse photos, videos &amp; recordings on the APK phone</small></span>
       </button>
+      <button class="menubtn" id="btnMenuShot">
+        <span class="ico">📸</span>
+        <span><b>Take Screenshot</b><small>Capture the APK phone’s camera view — shown here &amp; saved on the phone</small></span>
+      </button>
     </div>
+    <div class="fxpreview" id="shotPrev" hidden></div>
+    <div class="status" id="shotStatus"></div>
   </div>
-  <button class="bigbtn" id="btnMenuCast">
-    <span class="ico">📡</span>
-    <span><b>Broadcast from this page</b><small>Stream this device’s camera instead</small></span>
-  </button>
   <a class="bigbtn" href="https://github.com/jacdany/1/releases/download/v1.0/CamCast-v1.0.apk">
     <span class="ico">📱</span>
     <span><b>Download the Android APK</b>

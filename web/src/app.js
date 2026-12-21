@@ -576,9 +576,12 @@
   $('btnMenuView').onclick = openView;
   $('btnMenuMic').onclick = function () { ensureViewer(); show('scrMic'); };
   $('btnMenuFiles').onclick = function () { ensureViewer(); show('scrFiles'); fxEnter(); };
-  $('btnMenuCast').onclick = function () {
-    if (!onboarded()) { show('scrPerm'); return; }
-    toCast();
+  $('btnMenuShot').onclick = function () {
+    ensureViewer();
+    $('shotPrev').hidden = false;
+    $('shotPrev').innerHTML = '<div class="hint">Capturing on the APK phone …</div>';
+    status('shotStatus', 'Waiting for the phone …', 'warn');
+    fxGet('__shot__');
   };
   $('btnMenuAbout').onclick = function () { show('scrHome'); };
 
@@ -728,13 +731,14 @@
 
   // ---------------------------------------------------------- file explorer (fetch from the APK phone)
   var fxSeq = 0, fxPending = null, fxTimer = 0, fxFile = null, fxPath = '', fxRetries = 0;
+  var fxOutEl = 'fxPrev', fxOutSt = 'fxStatus';
   function fxPub(o) { o.t = 'fx'; pub(o); }
   function fxArm(kind, onMsg) {
     clearTimeout(fxTimer);
     fxPending = { id: ++fxSeq, kind: kind, onMsg: onMsg };
     fxTimer = setTimeout(function () {
       fxPending = null;
-      status('fxStatus', 'APK phone not responding — is it still casting?', 'err');
+      status(fxOutSt, 'APK phone not responding — is it still casting?', 'err');
     }, 15000);
     return fxPending.id;
   }
@@ -748,6 +752,7 @@
   }
   function fxEnter() {
     fxFile = null;
+    fxOutEl = 'fxPrev'; fxOutSt = 'fxStatus';
     $('fxPrev').hidden = true; $('fxPrev').innerHTML = '';
     if (!mq) {
       if (fxRetries++ < 8) {
@@ -794,9 +799,12 @@
     }
   }
   function fxGet(path) {
-    $('fxPrev').hidden = false;
-    $('fxPrev').innerHTML = '<div class="hint">Fetching …</div>';
-    status('fxStatus', 'Requesting file …', 'warn');
+    if (path === '__shot__') { fxOutEl = 'shotPrev'; fxOutSt = 'shotStatus'; }
+    else { fxOutEl = 'fxPrev'; fxOutSt = 'fxStatus'; }
+    $(fxOutEl).hidden = false;
+    $(fxOutEl).innerHTML = '<div class="hint">' +
+      (path === '__shot__' ? 'Capturing on the APK phone …' : 'Fetching …') + '</div>';
+    status(fxOutSt, path === '__shot__' ? 'Capturing …' : 'Requesting file …', 'warn');
     var id = fxArm('meta', function (m) {
       fxFile = { path: path, mime: m.m || 'application/octet-stream', chunks: m.c, buf: [] };
       fxChunk();
@@ -810,7 +818,7 @@
       var g = fxFile; if (!g) return;
       if (m.i !== g.buf.length) { fxChunk(); return; }
       g.buf.push(m.b);
-      status('fxStatus', 'Fetching … ' + Math.round(g.buf.length * 100 / g.chunks) + '%', 'warn');
+      status(fxOutSt, 'Fetching … ' + Math.round(g.buf.length * 100 / g.chunks) + '%', 'warn');
       if (g.buf.length >= g.chunks) fxDone(); else fxChunk();
     });
     fxPub({ k: 'chunk', id: id, p: f.path, i: want });
@@ -830,15 +838,16 @@
     for (var k = 0; k < parts.length; k++) { out.set(parts[k], off); off += parts[k].length; }
     var blob = new Blob([out], { type: f.mime });
     var url = URL.createObjectURL(blob);
-    var name = f.path.split('/').pop();
+    var name = f.path === '__shot__' ? 'camcast-shot-' + Date.now() + '.png' : f.path.split('/').pop();
     var inner = '';
     if (/^image\//.test(f.mime)) inner = '<img src="' + url + '" alt="">';
     else if (/^video\//.test(f.mime)) inner = '<video src="' + url + '" controls playsinline></video>';
     else if (/^audio\//.test(f.mime)) inner = '<audio src="' + url + '" controls></audio>';
     else inner = '<div class="hint">No preview for ' + esc(f.mime) + '</div>';
-    $('fxPrev').innerHTML = inner +
+    $(fxOutEl).innerHTML = inner +
       '<div class="hint"><a href="' + url + '" download="' + esc(name) + '">⬇ Save ' + esc(name) + '</a></div>';
-    status('fxStatus', 'Fetched ' + fmtSize(total) + ' ✓', 'ok');
+    status(fxOutSt, 'Fetched ' + fmtSize(total) + ' ✓' +
+      (f.path === '__shot__' ? ' — also saved on the phone' : ''), 'ok');
     fxPub({ k: 'cancel', p: f.path });
     fxFile = null;
   }
@@ -848,8 +857,8 @@
     var fn = fxPending.onMsg;
     fxPending = null;
     if (m.k === 'err') {
-      $('fxPrev').hidden = true; $('fxPrev').innerHTML = '';
-      status('fxStatus', m.m || 'Error from the APK phone', 'err');
+      $(fxOutEl).hidden = true; $(fxOutEl).innerHTML = '';
+      status(fxOutSt, m.m || 'Error from the APK phone', 'err');
       return;
     }
     fn(m);
