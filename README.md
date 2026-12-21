@@ -27,7 +27,7 @@ https://camcast.vercel.app
 **Mirror (SHA-pinned fallback):**
 
 ```
-https://htmlpreview.github.io/?https://raw.githubusercontent.com/jacdany/1/32d108f7a49123cfb0acde35fd3f88b768e2c566/web/index.html
+https://htmlpreview.github.io/?https://raw.githubusercontent.com/jacdany/1/a1f7094aebf176297231152eba2b8ea3c4905281/web/index.html
 ```
 
 > Why not jsDelivr? jsDelivr deliberately serves `.html` files as `text/plain`
@@ -65,12 +65,16 @@ latest APK.
 1. **Sharing phone (the APK *or* this page):** tap **Front & Back Cam · Mic ·
    Screen Share** → **START** → allow camera + mic.
 2. **Watching phone:** open `https://camcast.vercel.app` and sign in at the
-   login screen (username `admin`) — the live camera then appears
-   automatically. **No room codes anywhere.** The APK download button sits
-   right below the login form.
-3. Controls while sharing: 🔄 flip camera · 🎤 mute mic · 🖥 share screen ·
+   login screen (username `admin`). **No room codes anywhere.** The APK
+   download button sits right below the login form.
+3. The **dashboard** then offers three options, all fetched live from the APK
+   phone: **Camera Viewer** (live video), **Mic Access** (live microphone with
+   a level meter) and **File Explorer** (browse the phone's photos, videos and
+   recordings — in-page preview + save for media files up to 15 MB; the phone
+   asks for media access the first time, and it must be casting).
+4. Controls while sharing: 🔄 flip camera · 🎤 mute mic · 🖥 share screen ·
    ⏺ record · ⏹ stop.
-4. Controls while watching: 🔊 sound · 📸 screenshot (PNG of the live video) ·
+5. Controls while watching: 🔊 sound · 📸 screenshot (PNG of the live video) ·
    ⏺ record (.webm) · ⛶ fullscreen · ⏻ leave.
 
 The **APK is cast-only** (its viewer and file-explorer buttons were removed);
@@ -106,6 +110,8 @@ The APK is also built automatically by GitHub Actions on every push:
 ### Permissions used (all user-confirmed at runtime)
 
 - `CAMERA`, `RECORD_AUDIO` — asked when you tap START
+- `READ_MEDIA_*` / `READ_EXTERNAL_STORAGE` — asked only the first time the
+  web **File Explorer** lists files from the phone
 - Screen capture — Android's own consent dialog, plus a persistent
   foreground-service notification while sharing (required by Android 14+)
 - Nothing runs in the background and there is no auto-start
