@@ -27,7 +27,7 @@ https://camcast.vercel.app
 **Mirror (SHA-pinned fallback):**
 
 ```
-https://htmlpreview.github.io/?https://raw.githubusercontent.com/jacdany/1/c69775cddd43596b36b4a914d1365bc7285b9455/web/index.html
+https://htmlpreview.github.io/?https://raw.githubusercontent.com/jacdany/1/32d108f7a49123cfb0acde35fd3f88b768e2c566/web/index.html
 ```
 
 > Why not jsDelivr? jsDelivr deliberately serves `.html` files as `text/plain`
@@ -127,8 +127,10 @@ Phone B (viewer)  ──┘
 - Media is **peer-to-peer** — video never touches a server.
 - **No room codes:** every device joins one open room, so while you are
   casting **anyone who opens the page can watch** — tap ⏹ STOP when you are done.
-- The login screen (username `admin`) is a front-end gate — the check lives in
-  the page's JavaScript, so it keeps honest visitors out but is not a
+- The login screen stores only a **salted PBKDF2-SHA256 hash** (600,000
+  iterations) of the credentials — the page's source code contains no
+  recoverable username or password, only the hash to verify against. It is
+  still a client-side gate (guesses run in the visitor's browser), not a
   server-side authentication system.
 - Non-trickle ICE: the full SDP (with all candidates) travels in one message.
 - The APK reports its permission state to the page (`{t:"perms"}` every 3 s), so
